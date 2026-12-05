@@ -9,7 +9,7 @@ import json
 
 # --- PENGATURAN TAMPILAN & TEMA BAJAK LAUT ---
 st.set_page_config(
-    page_title="Pusat Logistik Bajak Laut - Warehouse",
+    page_title="WHS Monitoring Sistem",
     page_icon="🏴‍☠️",
     layout="wide"
 )
@@ -988,7 +988,7 @@ st.sidebar.markdown("# 🏴‍☠️ WAREHOUSE SYSTEM WHS")
 st.sidebar.markdown("---")
 
 if not st.session_state.logged_in:
-    st.sidebar.subheader("🔐 Login Tim Warehouse")
+    st.sidebar.subheader("🔐 Login KRU Warehouse")
     input_user = st.sidebar.selectbox("Pilih Nama", list(AKUN_KRU.keys()))
     input_pass = st.sidebar.text_input("Password", type="password")
 
@@ -1002,7 +1002,7 @@ if not st.session_state.logged_in:
         else:
             st.sidebar.error("❌ Password salah!")
 
-    st.title("🏴‍☠️ PUSAT LOGISTIK & SERAH TERIMA PART SERVICE")
+    st.title("🏴‍☠️ PUSAT MONITORING WAREHOUSE AMM-SBS")
     st.markdown("### *Silakan login melalui panel di sebelah kiri untuk mulai mencatat.*")
 
 else:
