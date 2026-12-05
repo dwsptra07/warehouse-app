@@ -3,6 +3,7 @@ import pandas as pd
 import gspread
 from google.oauth2.service_account import Credentials
 from datetime import datetime, date
+import html
 
 # --- PENGATURAN TAMPILAN & TEMA BAJAK LAUT ---
 st.set_page_config(
@@ -48,6 +49,108 @@ st.markdown("""
         display: inline-block;
         margin-bottom: 8px;
     }
+    .wa-card {
+        background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+        border: 2px solid #d4af37;
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-top: 10px;
+        margin-bottom: 14px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .wa-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #334155;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .wa-title {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #f8fafc;
+        margin: 0;
+    }
+    .wa-date {
+        background-color: #1e293b;
+        color: #facc15;
+        border: 1px solid #ca8a04;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+    .wa-stats {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+    }
+    .wa-pill {
+        background-color: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.85rem;
+        color: #e2e8f0;
+    }
+    .wa-pill strong {
+        color: #facc15;
+    }
+    .wa-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+    table.wa-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.82rem;
+        color: #f1f5f9;
+    }
+    table.wa-table th {
+        background-color: #1e293b;
+        color: #f8fafc;
+        font-weight: 700;
+        text-align: left;
+        padding: 8px 9px;
+        border: 1px solid #475569;
+        white-space: nowrap;
+    }
+    table.wa-table td {
+        padding: 7px 9px;
+        border: 1px solid #334155;
+        vertical-align: top;
+        word-break: break-word;
+    }
+    table.wa-table tr.row-stock:nth-child(even) td {
+        background-color: rgba(30, 41, 59, 0.45);
+    }
+    table.wa-table tr.row-cons td {
+        background-color: rgba(234, 179, 8, 0.22);
+        color: #fef08a;
+        font-weight: 600;
+    }
+    .badge-cons {
+        background-color: #eab308;
+        color: #000000;
+        font-weight: 800;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+    }
+    .badge-stock {
+        background-color: #334155;
+        color: #e2e8f0;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -80,9 +183,17 @@ STOCK_HEADERS = [
     "Material Description", "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET"
 ]
 
-# Daftar lengkap item sesuai foto Excel (Stock SAP & Consignment CONS dipisah jelas)
+SUB_AREA_OPTIONS = [
+    "Oli & Storage",
+    "Tabung Gas",
+    "Area GET",
+    "Consignment Oli & Grease",
+    "Consignment GET & Komponen"
+]
+
+# Daftar lengkap item sesuai urutan blok di foto Excel
 DEFAULT_STOCK_ITEMS = [
-    # ================= 1. OLI & STORAGE (STOCK) =================
+    # ================= 1. OLI & STORAGE =================
     ("Oli & Storage", "STOCK", "1400000133", "SUPER COOLANT, KOMATSU SYCG-AF-NACDM", "800", "L", ""),
     ("Oli & Storage", "STOCK", "1400000014", "GREASE EP2 GADUS S2 V220_2 (DRUM)", "2160", "KG", ""),
     ("Oli & Storage", "STOCK", "1400000290", "GREASE GADUS S2 MOLY V460D_2 (DRUM)", "1080", "KG", ""),
@@ -99,7 +210,7 @@ DEFAULT_STOCK_ITEMS = [
     ("Oli & Storage", "STOCK", "-", "GREASE BIN KOSONG 220", "", "PC", ""),
     ("Oli & Storage", "STOCK", "-", "GREASE BIN KOSONG 460", "", "PC", ""),
 
-    # ================= 2. TABUNG GAS (STOCK) =================
+    # ================= 2. TABUNG GAS =================
     ("Tabung Gas", "STOCK", "1200000021", "ACETYLENE", "10", "TBG", ""),
     ("Tabung Gas", "STOCK", "1200000259", "OKSIGEN", "16", "TBG", ""),
     ("Tabung Gas", "STOCK", "1200000468", "NITROGEN", "5", "TBG", "2 TABUNG ITME"),
@@ -109,7 +220,7 @@ DEFAULT_STOCK_ITEMS = [
     ("Tabung Gas", "STOCK", "1200000468", "TABUNG KOSONG - NITROGEN", "", "TBG", "3 TABUNG ITME"),
     ("Tabung Gas", "STOCK", "1200002131", "TABUNG KOSONG - KARBONDIOKSIDA (CO2)", "", "TBG", ""),
 
-    # ================= 3. AREA GET & KOMPONEN (STOCK) =================
+    # ================= 3. AREA GET =================
     ("Area GET", "STOCK", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "0", "PC", ""),
     ("Area GET", "STOCK", "775-78-A1220", "POINT RIPPER D155 (ITC 175-78-31230)", "0", "PC", ""),
     ("Area GET", "STOCK", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "0", "PC", ""),
@@ -146,52 +257,52 @@ DEFAULT_STOCK_ITEMS = [
     ("Area GET", "STOCK", "227-6099", "SWING CIRCLE E395", "0", "PC", "PART WARANTI E395"),
     ("Area GET", "STOCK", "1500002640", "CYLINDER BOOM CAT395 (564-4924)", "1", "PC", "PART WARANTI E395"),
 
-    # ================= 4. CONSIGNMENT - STOCK OLI & GREASE =================
-    ("Consignment", "🟡 CONSIGNMENT", "1400000344", "ADBLUE (LB-DEF1000) @200L DRUM", "0", "L", "CONSIGNMENT SWI"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000100", "DEGREASER / EONWASH 500", "8000", "L", "CONSIGNMENT EON"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000088", "OLI MEDITRAN SX PLUS 15W-40 CI4 (IBC)", "15000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000270", "OLI TRANSLIK HD 30 MIN 30 (IBC)", "12000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000263", "OLI RORED HDA MIN 85W-140 GL-5 (IBC)", "5000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000291", "OLI TURALIK XT 46 (IBC)", "8000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IDRUM)", "209", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IBC)", "4000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000317", "OLI TRANSLIK FD 1 SAE 60", "7000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000262", "OLI MEDITRAN S MIN 10W CF-2/SF (IBC)", "3000", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000306", "OLI RORED EPA MIN 90 GL-4 209L (DRUM)", "209", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1400000318", "OLI TRANSLIK FD 1 SAE 60 (DRUM)", "1400", "L", "CONSIGNMENT ELNUSA"),
-    ("Consignment", "🟡 CONSIGNMENT", "365-8397", "COOLANT CAT DRUM @200 LITER", "600", "L", "CONSIGNMENT TU"),
+    # ================= 4. CONSIGNMENT OLI & GREASE =================
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000344", "ADBLUE (LB-DEF1000) @200L DRUM", "0", "L", "CONSIGNMENT SWI"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000100", "DEGREASER / EONWASH 500", "8000", "L", "CONSIGNMENT EON"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000088", "OLI MEDITRAN SX PLUS 15W-40 CI4 (IBC)", "15000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000270", "OLI TRANSLIK HD 30 MIN 30 (IBC)", "12000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000263", "OLI RORED HDA MIN 85W-140 GL-5 (IBC)", "5000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000291", "OLI TURALIK XT 46 (IBC)", "8000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IDRUM)", "209", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IBC)", "4000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000317", "OLI TRANSLIK FD 1 SAE 60", "7000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000262", "OLI MEDITRAN S MIN 10W CF-2/SF (IBC)", "3000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000306", "OLI RORED EPA MIN 90 GL-4 209L (DRUM)", "209", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "1400000318", "OLI TRANSLIK FD 1 SAE 60 (DRUM)", "1400", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment Oli & Grease", "CONSIGNMENT", "365-8397", "COOLANT CAT DRUM @200 LITER", "600", "L", "CONSIGNMENT TU"),
 
-    # ================= 5. CONSIGNMENT - GET & KOMPONEN =================
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-2357012140", "CUTTING EDGE 825", "2", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "UTP-T2057019570", "TOOTH BUCKET PC 200", "0", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "UTP-0924402496", "PIN TOOTH BUCKET PC 200", "0", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "UTP-20Y7014520", "ADAPTER PC200", "14", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-1757026310", "CUTTING EDGE D155", "0", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-1757122272", "END BIT LH D155", "1", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-1757122282", "END BIT RH D155", "1", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-1507021346", "END BIT RH D85", "0", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-1507021356", "END BIT LH D85", "2", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "KOM-1547011314", "CUTTING EDGE D85", "8", "PC", "CONSIGNMENT BP"),
-    ("Consignment", "🟡 CONSIGNMENT", "1500001908", "TOOTH K-PRIME P200T PC2000", "36", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "1000002502", "PIN TOOTH PC 2000 NON GENUINE", "34", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "924402496", "PIN ASSY (USE 09244-02496L)", "49", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "205-70-19570", "TOOTH BUCKET PC200", "54", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "1500002856", "TOOTH PC1250 KPRIME NON GEN (P120T)", "25", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "1000006006", "PIN TOOTH PC1250 KPRIME NON GEN (P120P)", "24", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "368-3868", "TOOTH BUCKET PENETRATION CAT395", "21", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "2", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "234-785-1121", "POINT REAPER GD705", "6", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "113-78-21170", "PIN REAPER GD705", "2", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "195-78-71320", "POINT RIPPER D375", "4", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "3", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "195-78-71360", "PIN", "2", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "20Y-70-14520", "ADAPTER PC200", "0", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
-    ("Consignment", "🟡 CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
-    ("Consignment", "🟡 CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
+    # ================= 5. CONSIGNMENT GET & KOMPONEN =================
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-2357012140", "CUTTING EDGE 825", "2", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "UTP-T2057019570", "TOOTH BUCKET PC 200", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "UTP-0924402496", "PIN TOOTH BUCKET PC 200", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "UTP-20Y7014520", "ADAPTER PC200", "14", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-1757026310", "CUTTING EDGE D155", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-1757122272", "END BIT LH D155", "1", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-1757122282", "END BIT RH D155", "1", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-1507021346", "END BIT RH D85", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-1507021356", "END BIT LH D85", "2", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "KOM-1547011314", "CUTTING EDGE D85", "8", "PC", "CONSIGNMENT BP"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500001908", "TOOTH K-PRIME P200T PC2000", "36", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1000002502", "PIN TOOTH PC 2000 NON GENUINE", "34", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "924402496", "PIN ASSY (USE 09244-02496L)", "49", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "205-70-19570", "TOOTH BUCKET PC200", "54", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002856", "TOOTH PC1250 KPRIME NON GEN (P120T)", "25", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1000006006", "PIN TOOTH PC1250 KPRIME NON GEN (P120P)", "24", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "368-3868", "TOOTH BUCKET PENETRATION CAT395", "21", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "2", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "234-785-1121", "POINT REAPER GD705", "6", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "113-78-21170", "PIN REAPER GD705", "2", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "195-78-71320", "POINT RIPPER D375", "4", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "3", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "195-78-71360", "PIN", "2", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-70-14520", "ADAPTER PC200", "0", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
 ]
 
 def get_or_create_stock_ws(ss):
@@ -336,7 +447,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
             records.append({
                 "_sheet_row": idx,
                 "Tanggal Update": format_tanggal_seragam(bersih[0]) or today_now,
-                "Kategori": bersih[2],
+                "Sub Area": bersih[1],
                 "Material": bersih[3],
                 "Material Description": bersih[4],
                 "Fisik (Input Jumlah)": bersih[5],
@@ -347,7 +458,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
             })
 
     if not records:
-        st.info("Belum ada daftar item untuk sub ini.")
+        st.info("Belum ada daftar item untuk sub area ini.")
         return
 
     df_sub = pd.DataFrame(records)
@@ -355,7 +466,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
     total_item = len(df_sub)
 
     m1, m2 = st.columns(2)
-    m1.metric("📦 Total Item Sub Ini", total_item)
+    m1.metric("📦 Total Item Sub Area", total_item)
     m2.metric("✅ Sudah Diinput Fisik", f"{sudah_diisi} / {total_item}")
 
     cari = st.text_input("🔍 Cari Material / Nama Item / KET:", key=f"cari_{target_sub_area}")
@@ -377,7 +488,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
         column_config={
             "_sheet_row": None,
             "Tanggal Update": st.column_config.TextColumn("Tanggal Update", disabled=True),
-            "Kategori": st.column_config.TextColumn("Kategori", disabled=True),
+            "Sub Area": st.column_config.TextColumn("Sub Area", disabled=True),
             "Material": st.column_config.TextColumn("Material", disabled=True),
             "Material Description": st.column_config.TextColumn("Material Description", disabled=True),
             "Fisik (Input Jumlah)": st.column_config.TextColumn("Fisik (Input Jumlah)"),
@@ -514,11 +625,13 @@ else:
             pilih_halaman("Oli & Storage")
         if st.button("🧪 Tabung Gas", use_container_width=True):
             pilih_halaman("Tabung Gas")
-        if st.button("⛏️ Area GET & Komponen", use_container_width=True):
+        if st.button("⛏️ Area GET", use_container_width=True):
             pilih_halaman("Area GET")
-        if st.button("🟡 Consignment (Oli & GET)", use_container_width=True):
-            pilih_halaman("Consignment")
-        if st.button("📅 Rekap Harian & Unduh CSV", use_container_width=True):
+        if st.button("🟡 Consignment Oli & Grease", use_container_width=True):
+            pilih_halaman("Consignment Oli & Grease")
+        if st.button("🟡 Consignment GET & Komponen", use_container_width=True):
+            pilih_halaman("Consignment GET & Komponen")
+        if st.button("📸 Rekap Siap Screenshot WA", use_container_width=True):
             pilih_halaman("Rekap Harian Stok")
 
     menu = st.session_state.active_page
@@ -746,23 +859,32 @@ else:
             render_sub_stok(
                 ws_stock,
                 "Area GET",
-                "⛏️ Update Stock Aktual: Area GET & Komponen",
+                "⛏️ Update Stock Aktual: Area GET",
                 "Barang GET & komponen Stock (SAP) — isi jumlah aktual fisik harian.",
                 is_consignment=False
             )
 
-        elif menu == "Consignment":
+        elif menu == "Consignment Oli & Grease":
             render_sub_stok(
                 ws_stock,
-                "Consignment",
-                "🟡 Update Stock Aktual: Consignment (Oli & GET)",
-                "Khusus barang Consignment (SWI, EON, ELNUSA, TU, BP, KJD, DUMA) — dibandingkan dengan kolom CONS.",
+                "Consignment Oli & Grease",
+                "🟡 Update Stock Aktual: Consignment Oli & Grease",
+                "Khusus Consignment Oli & Grease (SWI, EON, ELNUSA, TU) — dibandingkan dengan kolom CONS.",
+                is_consignment=True
+            )
+
+        elif menu == "Consignment GET & Komponen":
+            render_sub_stok(
+                ws_stock,
+                "Consignment GET & Komponen",
+                "🟡 Update Stock Aktual: Consignment GET & Komponen",
+                "Khusus Consignment GET & Komponen (BP, KJD, DUMA) — dibandingkan dengan kolom CONS.",
                 is_consignment=True
             )
 
         elif menu == "Rekap Harian Stok":
-            st.title("📅 Rekap Harian Oli, Tabung, GET & Consignment")
-            st.caption("Pantau keseluruhan data harian (Stock vs Consignment disorot warna kuning) dan unduh laporan CSV.")
+            st.title("📸 Rekap Harian Siap Screenshot WA")
+            st.caption("Tampilan kartu laporan harian rapi — tinggal pilih Sub Area lalu screenshot untuk dikirim ke grup WA.")
             st.divider()
 
             try:
@@ -775,32 +897,90 @@ else:
                 df_rekap = pd.DataFrame(raw_stock[1:], columns=STOCK_HEADERS)
                 df_rekap["Tanggal Update"] = df_rekap["Tanggal Update"].apply(format_tanggal_seragam)
 
-                filter_sub = st.selectbox(
-                    "Filter Sub Area:",
-                    ["Semua", "Oli & Storage", "Tabung Gas", "Area GET", "Consignment"]
-                )
-                if filter_sub != "Semua":
+                c_flt1, c_flt2 = st.columns([2, 1])
+                with c_flt1:
+                    filter_sub = st.selectbox(
+                        "Pilih Sub Area:",
+                        ["Semua Sub Area"] + SUB_AREA_OPTIONS
+                    )
+                with c_flt2:
+                    hanya_terisi = st.checkbox("Hanya tampilkan yang sudah ada input Fisik", value=False)
+
+                if filter_sub != "Semua Sub Area":
                     df_rekap = df_rekap[df_rekap["Sub Area"] == filter_sub].copy()
 
-                def highlight_consignment(row):
-                    if "CONSIGNMENT" in str(row.get("Kategori", "")).upper() or str(row.get("Sub Area", "")) == "Consignment":
-                        return ["background-color: rgba(234, 179, 8, 0.25); color: #fef08a; font-weight: 600;"] * len(row)
-                    return [""] * len(row)
+                if hanya_terisi:
+                    df_rekap = df_rekap[df_rekap["Fisik"].astype(str).str.strip() != ""].copy()
 
-                st.dataframe(
-                    df_rekap.style.apply(highlight_consignment, axis=1),
-                    use_container_width=True,
-                    hide_index=True
+                total_baris = len(df_rekap)
+                total_diinput = int((df_rekap["Fisik"].astype(str).str.strip() != "").sum())
+                total_cons = int((df_rekap["Kategori"].astype(str).str.upper() == "CONSIGNMENT").sum())
+                tgl_laporan = (
+                    str(df_rekap["Tanggal Update"].iloc[0]).strip()
+                    if not df_rekap.empty and str(df_rekap["Tanggal Update"].iloc[0]).strip()
+                    else datetime.today().strftime("%d-%m-%Y")
                 )
 
-                st.divider()
-                csv_stok = df_rekap.to_csv(index=False, sep=';').encode('utf-8')
-                st.download_button(
-                    label="📥 Unduh Rekap Harian Oli, Tabung & GET (CSV)",
-                    data=csv_stok,
-                    file_name=f"Update_Stock_Aktual_{datetime.today().strftime('%d-%m-%Y')}.csv",
-                    mime="text/csv"
-                )
+                rows_html = []
+                for _, r_item in df_rekap.iterrows():
+                    kat_str = str(r_item.get("Kategori", "")).strip().upper()
+                    is_c = (kat_str == "CONSIGNMENT")
+                    tr_class = "row-cons" if is_c else "row-stock"
+                    badge_html = (
+                        '<span class="badge-cons">CONSIGNMENT</span>'
+                        if is_c
+                        else '<span class="badge-stock">STOCK</span>'
+                    )
+
+                    cells = [
+                        html.escape(str(r_item.get("Tanggal Update", "")).strip()),
+                        html.escape(str(r_item.get("Sub Area", "")).strip()),
+                        badge_html,
+                        html.escape(str(r_item.get("Material", "")).strip()),
+                        html.escape(str(r_item.get("Material Description", "")).strip()),
+                        html.escape(str(r_item.get("Fisik", "")).strip()),
+                        html.escape(str(r_item.get("SAP / CONS", "")).strip()),
+                        html.escape(str(r_item.get("Deviasi", "")).strip()),
+                        html.escape(str(r_item.get("BUn", "")).strip()),
+                        html.escape(str(r_item.get("KET", "")).strip()),
+                    ]
+                    rows_html.append(f"<tr class='{tr_class}'><td>" + "</td><td>".join(cells) + "</td></tr>")
+
+                card_html = f"""
+                <div class="wa-card">
+                    <div class="wa-header">
+                        <p class="wa-title">🏴‍☠️ UPDATE STOCK AKTUAL — {html.escape(filter_sub.upper())}</p>
+                        <span class="wa-date">📅 {html.escape(tgl_laporan)}</span>
+                    </div>
+                    <div class="wa-stats">
+                        <div class="wa-pill">Total Item: <strong>{total_baris}</strong></div>
+                        <div class="wa-pill">Sudah Diinput Fisik: <strong>{total_diinput} / {total_baris}</strong></div>
+                        <div class="wa-pill">Item Consignment: <strong>{total_cons}</strong></div>
+                    </div>
+                    <div class="wa-table-wrap">
+                        <table class="wa-table">
+                            <thead>
+                                <tr>
+                                    <th>Tanggal</th>
+                                    <th>Sub Area</th>
+                                    <th>Jenis</th>
+                                    <th>Material</th>
+                                    <th>Material Description</th>
+                                    <th>Fisik</th>
+                                    <th>SAP/CONS</th>
+                                    <th>Deviasi</th>
+                                    <th>BUn</th>
+                                    <th>KET</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {"".join(rows_html) if rows_html else "<tr><td colspan='10' style='text-align:center;'>Tidak ada data untuk filter ini.</td></tr>"}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                """
+                st.markdown(card_html, unsafe_allow_html=True)
             else:
                 st.info("Belum ada data stok tersimpan.")
 
