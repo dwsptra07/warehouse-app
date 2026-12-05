@@ -285,8 +285,7 @@ else:
                         if batch_updates:
                             with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus ke Google Sheets..."):
                                 sheet.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                            st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO ke Google Sheets!")
-                            st.rerun()
+                            st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO ke Google Sheets! Tekan **R** di keyboard untuk memuat ulang data terbaru.")
                         else:
                             st.info("Tidak ada perubahan data yang perlu disimpan.")
                     except Exception as e:
