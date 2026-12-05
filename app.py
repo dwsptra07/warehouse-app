@@ -39,6 +39,15 @@ st.markdown("""
         margin-top: 0.4rem;
         margin-bottom: 0.2rem;
     }
+    .cons-badge {
+        background-color: #eab308;
+        color: #000000;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-weight: 800;
+        display: inline-block;
+        margin-bottom: 8px;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -67,58 +76,122 @@ def init_spreadsheet():
 spreadsheet = init_spreadsheet()
 
 STOCK_HEADERS = [
-    "Tanggal Update", "Area", "Material", "Material Description",
-    "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
+    "Tanggal Update", "Sub Area", "Kategori", "Material",
+    "Material Description", "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET"
 ]
 
+# Daftar lengkap item sesuai foto Excel (Stock SAP & Consignment CONS dipisah jelas)
 DEFAULT_STOCK_ITEMS = [
-    # Oli & Storage
-    ("Oli Storage", "1400000133", "SUPER COOLANT, KOMATSU SYCG-AF-NACDM", "800", "L", ""),
-    ("Oli Storage", "1400000014", "GREASE EP2 GADUS S2 V220_2 (DRUM)", "2160", "KG", ""),
-    ("Oli Storage", "1400000290", "GREASE GADUS S2 MOLY V460D_2 (DRUM)", "1080", "KG", ""),
-    ("Oli Storage", "437-8211", "COOLANT CAT ELC DRUM @200 LITER", "0", "L", ""),
-    ("Oli Storage", "365-8397", "COOLANT CAT DRUM @200 LITER", "200", "L", ""),
-    ("Oli Storage", "1400000164", "GREASE EP2 GADUS S2 V220_2 (BIN)", "0", "KG", ""),
-    ("Oli Storage", "1400000289", "GREASE GADUS S2 MOLY V460D_2 (BIN)", "1620", "KG", ""),
-    ("Oli Storage", "3658396:AA", "COOLANT CAT (PAIL)", "0", "L", ""),
-    ("Oli Storage", "1400000085", "OLI SHELL CORENA S4 R46", "120", "L", ""),
-    ("Oli Storage", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IBC)", "641", "L", ""),
-    ("Oli Storage", "1400000248", "BLUE CLEANER RR DEGREASER", "0", "L", ""),
-    ("Oli Storage", "1400000171", "DUSTBLOCK 901 @1.000 LITER", "1000", "L", ""),
-    ("Oli Storage", "IBC-KOSONG", "IBC KOSONG", "", "PC", ""),
-    ("Oli Storage", "BIN-220", "GREASE BIN KOSONG 220", "", "PC", ""),
-    ("Oli Storage", "BIN-460", "GREASE BIN KOSONG 460", "", "PC", ""),
-    # Tabung
-    ("Tabung", "1200000021", "ACETYLENE", "10", "TBG", ""),
-    ("Tabung", "1200000259", "OKSIGEN", "16", "TBG", ""),
-    ("Tabung", "1200000468", "NITROGEN", "5", "TBG", ""),
-    ("Tabung", "1200002131", "KARBONDIOKSIDA (CO2)", "3", "TBG", ""),
-    ("Tabung", "TBG-KOSONG-ACE", "TABUNG KOSONG - ACETYLENE", "8", "TBG", ""),
-    ("Tabung", "TBG-KOSONG-OKS", "TABUNG KOSONG - OKSIGEN", "12", "TBG", ""),
-    ("Tabung", "TBG-KOSONG-NIT", "TABUNG KOSONG - NITROGEN", "3", "TBG", ""),
-    ("Tabung", "TBG-KOSONG-CO2", "TABUNG KOSONG - KARBONDIOKSIDA (CO2)", "0", "TBG", ""),
-    # Area GET
-    ("Area GET", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "0", "PC", ""),
-    ("Area GET", "775-78-A1220", "POINT RIPPER D155 (ITC 175-78-31230)", "0", "PC", ""),
-    ("Area GET", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "0", "PC", ""),
-    ("Area GET", "P200T", "TOOTH BUCKET PC2000 (K PRIME)", "0", "PC", ""),
-    ("Area GET", "P200P", "PIN TOOTH PC2000 (K PRIME)", "0", "PC", ""),
-    ("Area GET", "P050T", "TOOTH BUCKET PC500 (K PRIME)", "25", "PC", ""),
-    ("Area GET", "P050P", "PIN TOOTH BUCKET KPRIME PC500", "25", "PC", ""),
-    ("Area GET", "P120P", "PIN TOOTH BUCKET KPRIME PC1250", "0", "PC", ""),
-    ("Area GET", "P120T", "TIGER TOOTH PC1250 KPRIME", "0", "PC", ""),
-    ("Area GET", "208-30-00140", "RECOIL SPRING ASSY PC400-8", "2", "PC", ""),
-    ("Area GET", "20Y-30-00660", "RECOIL SPRING ASSY PC200", "2", "PC", ""),
-    ("Area GET", "234-70-12710", "CUTTING EDGE 705", "0", "PC", ""),
-    ("Area GET", "KOM-1507021356", "END BIT LH D85", "0", "PC", ""),
-    ("Area GET", "14X-30-00531", "RECOIL SPRING ASSY D85", "1", "PC", ""),
-    ("Area GET", "627-1304", "PUMP-GP", "1", "PC", ""),
-    ("Area GET", "591-0774", "MOTOR SWING", "1", "PC", ""),
-    ("Area GET", "607-5657", "SWING FRONT WITHOUT MOTOR", "0", "PC", ""),
-    ("Area GET", "587-4966", "MOTOR-GP", "1", "PC", ""),
-    ("Area GET", "1500002069", "TRANSMISSION S/N KYD 777E", "0", "PC", ""),
-    ("Area GET", "227-6099", "SWING CIRCLE E395", "0", "PC", ""),
-    ("Area GET", "1500002640", "CYLINDER BOOM CAT395 (564-4924)", "1", "PC", ""),
+    # ================= 1. OLI & STORAGE (STOCK) =================
+    ("Oli & Storage", "STOCK", "1400000133", "SUPER COOLANT, KOMATSU SYCG-AF-NACDM", "800", "L", ""),
+    ("Oli & Storage", "STOCK", "1400000014", "GREASE EP2 GADUS S2 V220_2 (DRUM)", "2160", "KG", ""),
+    ("Oli & Storage", "STOCK", "1400000290", "GREASE GADUS S2 MOLY V460D_2 (DRUM)", "1080", "KG", ""),
+    ("Oli & Storage", "STOCK", "437-8211", "COOLANT CAT ELC DRUM @200 LITER", "0", "L", ""),
+    ("Oli & Storage", "STOCK", "365-8397", "COOLANT CAT DRUM @200 LITER", "200", "L", ""),
+    ("Oli & Storage", "STOCK", "1400000164", "GREASE EP2 GADUS S2 V220_2 (BIN)", "0", "KG", ""),
+    ("Oli & Storage", "STOCK", "1400000289", "GREASE GADUS S2 MOLY V460D_2 (BIN)", "1620", "KG", ""),
+    ("Oli & Storage", "STOCK", "3658396:AA", "COOLANT CAT (PAIL)", "0", "L", ""),
+    ("Oli & Storage", "STOCK", "1400000085", "OLI SHELL CORENA S4 R46", "120", "L", ""),
+    ("Oli & Storage", "STOCK", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IBC)", "641", "L", "820 DRAIN DARI LS02"),
+    ("Oli & Storage", "STOCK", "1400000248", "BLUE CLEANER RR DEGREASER", "0", "L", ""),
+    ("Oli & Storage", "STOCK", "1400000171", "DUSTBLOCK 901 @1.000 LITER", "1000", "L", ""),
+    ("Oli & Storage", "STOCK", "-", "IBC KOSONG", "", "PC", ""),
+    ("Oli & Storage", "STOCK", "-", "GREASE BIN KOSONG 220", "", "PC", ""),
+    ("Oli & Storage", "STOCK", "-", "GREASE BIN KOSONG 460", "", "PC", ""),
+
+    # ================= 2. TABUNG GAS (STOCK) =================
+    ("Tabung Gas", "STOCK", "1200000021", "ACETYLENE", "10", "TBG", ""),
+    ("Tabung Gas", "STOCK", "1200000259", "OKSIGEN", "16", "TBG", ""),
+    ("Tabung Gas", "STOCK", "1200000468", "NITROGEN", "5", "TBG", "2 TABUNG ITME"),
+    ("Tabung Gas", "STOCK", "1200002131", "KARBONDIOKSIDA (CO2)", "3", "TBG", ""),
+    ("Tabung Gas", "STOCK", "1200000021", "TABUNG KOSONG - ACETYLENE", "", "TBG", "3 TABUNG ITME"),
+    ("Tabung Gas", "STOCK", "1200000259", "TABUNG KOSONG - OKSIGEN", "", "TBG", ""),
+    ("Tabung Gas", "STOCK", "1200000468", "TABUNG KOSONG - NITROGEN", "", "TBG", "3 TABUNG ITME"),
+    ("Tabung Gas", "STOCK", "1200002131", "TABUNG KOSONG - KARBONDIOKSIDA (CO2)", "", "TBG", ""),
+
+    # ================= 3. AREA GET & KOMPONEN (STOCK) =================
+    ("Area GET", "STOCK", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "0", "PC", ""),
+    ("Area GET", "STOCK", "775-78-A1220", "POINT RIPPER D155 (ITC 175-78-31230)", "0", "PC", ""),
+    ("Area GET", "STOCK", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "0", "PC", ""),
+    ("Area GET", "STOCK", "P200T", "TOOTH BUCKET PC2000 (K PRIME)", "0", "PC", ""),
+    ("Area GET", "STOCK", "P200P", "PIN TOOTH PC2000 (K PRIME)", "0", "PC", ""),
+    ("Area GET", "STOCK", "P050T", "TOOTH BUCKET PC500 (K PRIME)", "25", "PC", ""),
+    ("Area GET", "STOCK", "P050P", "PIN TOOTH BUCKET KPRIME PC500", "25", "PC", ""),
+    ("Area GET", "STOCK", "P120P", "PIN TOOTH BUCKET KPRIME PC1250", "0", "PC", ""),
+    ("Area GET", "STOCK", "P120T", "TIGER TOOTH PC1250 KPRIME", "0", "PC", ""),
+    ("Area GET", "STOCK", "208-30-00140", "RECOIL SPRING ASSY PC400-8", "2", "PC", ""),
+    ("Area GET", "STOCK", "20Y-30-00660", "RECOIL SPRING ASSY PC200", "2", "PC", ""),
+    ("Area GET", "STOCK", "234-70-12710", "CUTTING EDGE 705", "0", "PC", ""),
+    ("Area GET", "STOCK", "KOM-1507021356", "END BIT LH D85", "0", "PC", ""),
+    ("Area GET", "STOCK", "14X-30-00531", "RECOIL SPRING ASSY D85", "1", "PC", ""),
+    ("Area GET", "STOCK", "627-1304", "PUMP-GP", "1", "PC", "PART FREE (GET AREA)"),
+    ("Area GET", "STOCK", "591-0774", "MOTOR SWING", "1", "PC", "PART FREE (GET AREA)"),
+    ("Area GET", "STOCK", "607-5657", "SWING FRONT WITHOUT MOTOR", "0", "PC", "PART DI PINJAM AMM SITE MIP"),
+    ("Area GET", "STOCK", "587-4966", "MOTOR-GP", "1", "PC", "PART FREE (GET AREA)"),
+    ("Area GET", "STOCK", "1500002069", "TRANSMISSION S/N KYD 777E", "0", "PC", "REBUILD TU"),
+    ("Area GET", "STOCK", "1500002069", "TRANSMISSION S/N KYD 777E (DOOM)", "1", "PC", "PART FREE (DOOM SHELTER)"),
+    ("Area GET", "STOCK", "-", "ENGINE C777", "0", "PC", "REPAIR TU"),
+    ("Area GET", "STOCK", "590-3903", "DRIVE GP-FINAL -WITH MOTOR, RH", "0", "PC", "SUDAH DI AMBIL PAK BENI"),
+    ("Area GET", "STOCK", "590-3901", "DRIVE GP-FINAL -WITH MOTOR, LH", "0", "PC", "SUDAH DI AMBIL PAK BENI"),
+    ("Area GET", "STOCK", "-", "FINAL DRIVE C777", "0", "PC", "REBUILD TU"),
+    ("Area GET", "STOCK", "607-5658", "SWING REAR WITHOUT MOTOR", "0", "PC", "PART DI PINJAM PPA SITE MIP"),
+    ("Area GET", "STOCK", "1500001995", "FRONT DOOR", "1", "PC", ""),
+    ("Area GET", "STOCK", "1500000278", "CYLINDER STEERING LH 785", "1", "PC", ""),
+    ("Area GET", "STOCK", "1500001995", "CYLINDER STEERING RH 785", "1", "PC", ""),
+    ("Area GET", "STOCK", "1500002640", "CYLINDER BOM CAT 395 (1)", "1", "PC", ""),
+    ("Area GET", "STOCK", "1500002640", "CYLINDER BOM CAT 395 (2)", "1", "PC", ""),
+    ("Area GET", "STOCK", "-", "STEERING CYLINDER DA54864", "1", "PC", "WO : 250000048426"),
+    ("Area GET", "STOCK", "-", "DIFFERENTIAL RATING DA54879", "1", "PC", "WO : 250000046733"),
+    ("Area GET", "STOCK", "-", "CYLINDER BUCKET LONG ARM PC 210", "0", "PC", "PART READY DI LAYDOWN TRACK DOOM"),
+    ("Area GET", "STOCK", "227-6099", "SWING CIRCLE E395", "0", "PC", "PART WARANTI E395"),
+    ("Area GET", "STOCK", "1500002640", "CYLINDER BOOM CAT395 (564-4924)", "1", "PC", "PART WARANTI E395"),
+
+    # ================= 4. CONSIGNMENT - STOCK OLI & GREASE =================
+    ("Consignment", "🟡 CONSIGNMENT", "1400000344", "ADBLUE (LB-DEF1000) @200L DRUM", "0", "L", "CONSIGNMENT SWI"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000100", "DEGREASER / EONWASH 500", "8000", "L", "CONSIGNMENT EON"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000088", "OLI MEDITRAN SX PLUS 15W-40 CI4 (IBC)", "15000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000270", "OLI TRANSLIK HD 30 MIN 30 (IBC)", "12000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000263", "OLI RORED HDA MIN 85W-140 GL-5 (IBC)", "5000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000291", "OLI TURALIK XT 46 (IBC)", "8000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IDRUM)", "209", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IBC)", "4000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000317", "OLI TRANSLIK FD 1 SAE 60", "7000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000262", "OLI MEDITRAN S MIN 10W CF-2/SF (IBC)", "3000", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000306", "OLI RORED EPA MIN 90 GL-4 209L (DRUM)", "209", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1400000318", "OLI TRANSLIK FD 1 SAE 60 (DRUM)", "1400", "L", "CONSIGNMENT ELNUSA"),
+    ("Consignment", "🟡 CONSIGNMENT", "365-8397", "COOLANT CAT DRUM @200 LITER", "600", "L", "CONSIGNMENT TU"),
+
+    # ================= 5. CONSIGNMENT - GET & KOMPONEN =================
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-2357012140", "CUTTING EDGE 825", "2", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "UTP-T2057019570", "TOOTH BUCKET PC 200", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "UTP-0924402496", "PIN TOOTH BUCKET PC 200", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "UTP-20Y7014520", "ADAPTER PC200", "14", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-1757026310", "CUTTING EDGE D155", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-1757122272", "END BIT LH D155", "1", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-1757122282", "END BIT RH D155", "1", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-1507021346", "END BIT RH D85", "0", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-1507021356", "END BIT LH D85", "2", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "KOM-1547011314", "CUTTING EDGE D85", "8", "PC", "CONSIGNMENT BP"),
+    ("Consignment", "🟡 CONSIGNMENT", "1500001908", "TOOTH K-PRIME P200T PC2000", "36", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "1000002502", "PIN TOOTH PC 2000 NON GENUINE", "34", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "924402496", "PIN ASSY (USE 09244-02496L)", "49", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "205-70-19570", "TOOTH BUCKET PC200", "54", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "1500002856", "TOOTH PC1250 KPRIME NON GEN (P120T)", "25", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "1000006006", "PIN TOOTH PC1250 KPRIME NON GEN (P120P)", "24", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "368-3868", "TOOTH BUCKET PENETRATION CAT395", "21", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "2", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "234-785-1121", "POINT REAPER GD705", "6", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "113-78-21170", "PIN REAPER GD705", "2", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "195-78-71320", "POINT RIPPER D375", "4", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "3", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "195-78-71360", "PIN", "2", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "20Y-70-14520", "ADAPTER PC200", "0", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
+    ("Consignment", "🟡 CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
+    ("Consignment", "🟡 CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
 ]
 
 def get_or_create_stock_ws(ss):
@@ -132,17 +205,18 @@ def get_or_create_stock_ws(ss):
         ws.append_row(STOCK_HEADERS)
 
     existing = ws.get_all_values()
-    if not existing:
+    if not existing or existing[0][:10] != STOCK_HEADERS:
+        ws.clear()
         ws.append_row(STOCK_HEADERS)
         existing = [STOCK_HEADERS]
 
     if len(existing) == 1:
         seed_rows = [
             [
-                today_str, area, mat, desc,
-                "", ref_val, "", bun, ket, "", "OPEN"
+                today_str, sub_area, kat, mat, desc,
+                "", ref_val, "", bun, ket
             ]
-            for area, mat, desc, ref_val, bun, ket in DEFAULT_STOCK_ITEMS
+            for sub_area, kat, mat, desc, ref_val, bun, ket in DEFAULT_STOCK_ITEMS
         ]
         if seed_rows:
             ws.append_rows(seed_rows, value_input_option="USER_ENTERED")
@@ -238,6 +312,134 @@ def is_row_open(row_vals):
     selesai_tags = {"DONE", "COMPLETED", "CLOSE", "CLOSED", "SELESAI"}
     return status not in selesai_tags
 
+# --- HELPER RENDER SUB-HALAMAN OLI, TABUNG, GET & CONSIGNMENT ---
+def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=False):
+    st.title(judul)
+    st.caption(subjudul)
+    if is_consignment:
+        st.markdown('<div class="cons-badge">🟡 ITEM CONSIGNMENT (PEMBANDING KOLOM CONS)</div>', unsafe_allow_html=True)
+    st.divider()
+
+    try:
+        raw_stock = ws_stock.get_all_values() if ws_stock else []
+    except Exception as e:
+        st.error(f"Gagal membaca data stok: {e}")
+        return
+
+    today_now = datetime.today().strftime("%d-%m-%Y")
+    records = []
+    for idx, r in enumerate(raw_stock[1:], start=2):
+        bersih = [str(x).strip() for x in r]
+        while len(bersih) < 10:
+            bersih.append("")
+        if bersih[1] == target_sub_area:
+            records.append({
+                "_sheet_row": idx,
+                "Tanggal Update": format_tanggal_seragam(bersih[0]) or today_now,
+                "Kategori": bersih[2],
+                "Material": bersih[3],
+                "Material Description": bersih[4],
+                "Fisik (Input Jumlah)": bersih[5],
+                "CONS" if is_consignment else "SAP": bersih[6],
+                "Deviasi": bersih[7] if bersih[7] != "" else str(hitung_deviasi(bersih[5], bersih[6])),
+                "BUn": bersih[8],
+                "KET": bersih[9],
+            })
+
+    if not records:
+        st.info("Belum ada daftar item untuk sub ini.")
+        return
+
+    df_sub = pd.DataFrame(records)
+    sudah_diisi = int((df_sub["Fisik (Input Jumlah)"].astype(str).str.strip() != "").sum())
+    total_item = len(df_sub)
+
+    m1, m2 = st.columns(2)
+    m1.metric("📦 Total Item Sub Ini", total_item)
+    m2.metric("✅ Sudah Diinput Fisik", f"{sudah_diisi} / {total_item}")
+
+    cari = st.text_input("🔍 Cari Material / Nama Item / KET:", key=f"cari_{target_sub_area}")
+    if cari.strip():
+        mask = (
+            df_sub["Material"].astype(str).str.contains(cari.strip(), case=False, na=False)
+            | df_sub["Material Description"].astype(str).str.contains(cari.strip(), case=False, na=False)
+            | df_sub["KET"].astype(str).str.contains(cari.strip(), case=False, na=False)
+        )
+        df_sub = df_sub[mask].copy()
+
+    ref_col_name = "CONS" if is_consignment else "SAP"
+
+    edited = st.data_editor(
+        df_sub,
+        hide_index=True,
+        num_rows="fixed",
+        use_container_width=True,
+        column_config={
+            "_sheet_row": None,
+            "Tanggal Update": st.column_config.TextColumn("Tanggal Update", disabled=True),
+            "Kategori": st.column_config.TextColumn("Kategori", disabled=True),
+            "Material": st.column_config.TextColumn("Material", disabled=True),
+            "Material Description": st.column_config.TextColumn("Material Description", disabled=True),
+            "Fisik (Input Jumlah)": st.column_config.TextColumn("Fisik (Input Jumlah)"),
+            ref_col_name: st.column_config.TextColumn(ref_col_name, disabled=True),
+            "Deviasi": st.column_config.TextColumn("Deviasi", disabled=True),
+            "BUn": st.column_config.TextColumn("BUn", disabled=True),
+            "KET": st.column_config.TextColumn("KET"),
+        },
+        key=f"editor_{target_sub_area}"
+    )
+
+    if st.button(f"💾 Simpan Update {target_sub_area}", key=f"btn_save_{target_sub_area}"):
+        try:
+            batch_updates = []
+            updated_count = 0
+
+            for _, r_ed in edited.iterrows():
+                target_row = int(r_ed["_sheet_row"])
+                lama = raw_stock[target_row - 1] if target_row - 1 < len(raw_stock) else []
+                while len(lama) < 10:
+                    lama.append("")
+
+                fisik_val = str(r_ed.get("Fisik (Input Jumlah)") or "").strip()
+                ref_val = str(lama[6]).strip()
+                dev_val = str(hitung_deviasi(fisik_val, ref_val))
+                ket_val = str(r_ed.get("KET") or "").strip()
+
+                tgl_val = (
+                    today_now
+                    if (fisik_val != str(lama[5]).strip() or ket_val != str(lama[9]).strip())
+                    else (format_tanggal_seragam(lama[0]) or today_now)
+                )
+
+                baris_baru = [
+                    tgl_val,
+                    str(lama[1]).strip(),
+                    str(lama[2]).strip(),
+                    str(lama[3]).strip(),
+                    str(lama[4]).strip(),
+                    fisik_val,
+                    ref_val,
+                    dev_val,
+                    str(lama[8]).strip(),
+                    ket_val,
+                ]
+
+                if baris_baru != lama[:10]:
+                    batch_updates.append({
+                        "range": f"A{target_row}:J{target_row}",
+                        "values": [baris_baru]
+                    })
+                    updated_count += 1
+
+            if batch_updates:
+                with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
+                    ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris {target_sub_area}! Tekan **R** untuk memuat ulang Deviasi & Tanggal terbaru.")
+            else:
+                st.info("Tidak ada perubahan jumlah stok yang perlu disimpan.")
+        except Exception as e:
+            st.error(f"Gagal menyimpan data: {e}")
+
 # --- DAFTAR AKUN & HAK AKSES TIM ---
 AKUN_KRU = {
     "Putra": {"pass": "2626", "role": "Kapten"},
@@ -308,8 +510,16 @@ else:
             pilih_halaman("Arsip & Unduh CSV")
 
     with st.sidebar.expander("🛢️⛏️ OLI, TABUNG & GET", expanded=True):
-        if st.button("📊 Monitoring Oli, Tabung & GET", use_container_width=True):
-            pilih_halaman("Monitoring Oli, Tabung & GET")
+        if st.button("🛢️ Oli & Storage", use_container_width=True):
+            pilih_halaman("Oli & Storage")
+        if st.button("🧪 Tabung Gas", use_container_width=True):
+            pilih_halaman("Tabung Gas")
+        if st.button("⛏️ Area GET & Komponen", use_container_width=True):
+            pilih_halaman("Area GET")
+        if st.button("🟡 Consignment (Oli & GET)", use_container_width=True):
+            pilih_halaman("Consignment")
+        if st.button("📅 Rekap Harian & Unduh CSV", use_container_width=True):
+            pilih_halaman("Rekap Harian Stok")
 
     menu = st.session_state.active_page
 
@@ -343,34 +553,28 @@ else:
                         part_done += 1
 
             stock_rows = ws_stock.get_all_values()[1:] if ws_stock else []
-            valid_stock = [
-                r for r in stock_rows
-                if (len(r) > 2 and str(r[2]).strip()) or (len(r) > 3 and str(r[3]).strip())
-            ]
-            stock_open = sum(
-                1 for r in valid_stock
-                if str(r[10] if len(r) > 10 else "").strip().upper() not in {"DONE", "COMPLETED", "CLOSE", "CLOSED", "SELESAI"}
-            )
-            stock_done = max(len(valid_stock) - stock_open, 0)
+            valid_stock = [r for r in stock_rows if len(r) > 4 and str(r[4]).strip()]
+            stock_terisi = sum(1 for r in valid_stock if len(r) > 5 and str(r[5]).strip() != "")
+            stock_belum = max(len(valid_stock) - stock_terisi, 0)
 
             k1, k2, k3, k4 = st.columns(4)
             k1.metric("⚙️ Part Service OPEN", part_open)
             k2.metric("✅ Part Service DONE", part_done)
-            k3.metric("🛢️⛏️ Oli, Tabung & GET OPEN", stock_open)
-            k4.metric("✅ Oli, Tabung & GET DONE", stock_done)
+            k3.metric("🛢️⛏️ Stok Belum Diinput", stock_belum)
+            k4.metric("✅ Stok Sudah Diinput", stock_terisi)
 
             st.divider()
 
             df_chart = pd.DataFrame({
-                "Kategori Monitoring": ["Monitoring Part Service", "Monitoring Oli, Tabung & GET"],
-                "OPEN / Belum Selesai": [part_open, stock_open],
-                "DONE / Selesai": [part_done, stock_done],
+                "Kategori Monitoring": ["Monitoring Part Service", "Update Stok Oli, Tabung & GET"],
+                "Belum Selesai / Belum Input": [part_open, stock_belum],
+                "Selesai / Sudah Input": [part_done, stock_terisi],
             }).set_index("Kategori Monitoring")
 
-            st.subheader("📊 Grafik Perbandingan OPEN vs DONE")
+            st.subheader("📊 Grafik Progres Harian Warehouse")
             st.bar_chart(df_chart, height=340)
 
-        # --- HALAMAN 2: MONITORING PART SERVICE (KHUSUS TABEL OPEN EDIT LANGSUNG) ---
+        # --- HALAMAN 2: MONITORING PART SERVICE ---
         elif menu == "Monitoring Part Service":
             st.title("⚙️ Monitoring Part Service")
             st.caption("Klik langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
@@ -481,7 +685,7 @@ else:
             else:
                 st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
 
-        # --- HALAMAN 3: ARSIP & UNDUH CSV ---
+        # --- HALAMAN 3: ARSIP & UNDUH CSV (PART SERVICE) ---
         elif menu == "Arsip & Unduh CSV":
             st.title("📜 Arsip & Unduh CSV")
             st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format CSV.")
@@ -519,146 +723,81 @@ else:
             except Exception as e:
                 st.warning(f"Gagal memuat data: {e}")
 
-        # --- HALAMAN 4: MONITORING OLI, TABUNG & GET ---
-        elif menu == "Monitoring Oli, Tabung & GET":
-            st.title("🛢️⛏️ Monitoring Oli, Tabung & GET")
-            st.caption("Daftar item Oli Storage, Tabung, dan Area GET sudah tersedia — teman-teman tinggal klik dan isi jumlah Fisik, KET, atau Status.")
-            st.divider()
-
-            try:
-                raw_stock = ws_stock.get_all_values() if ws_stock else []
-            except Exception as e:
-                st.error(f"Gagal membaca data stok: {e}")
-                raw_stock = []
-
-            stock_records = []
-            for idx, r in enumerate(raw_stock[1:], start=2):
-                bersih = [str(x).strip() for x in r]
-                while len(bersih) < 11:
-                    bersih.append("")
-                if bersih[2] or bersih[3]:
-                    stock_records.append({
-                        "_sheet_row": idx,
-                        "Tanggal Update": format_tanggal_seragam(bersih[0]) or datetime.today().strftime("%d-%m-%Y"),
-                        "Area": bersih[1] or "Oli Storage",
-                        "Material": bersih[2],
-                        "Material Description": bersih[3],
-                        "Fisik": bersih[4],
-                        "SAP / CONS": bersih[5],
-                        "Deviasi": bersih[6] if bersih[6] != "" else str(hitung_deviasi(bersih[4], bersih[5])),
-                        "BUn": bersih[7],
-                        "KET": bersih[8],
-                        "PIC": bersih[9] or st.session_state.username,
-                        "Status": bersih[10] or "OPEN",
-                    })
-
-            col_f1, col_f2 = st.columns([1, 2])
-            with col_f1:
-                filter_area = st.selectbox(
-                    "Filter Area:",
-                    ["Semua Area", "Oli Storage", "Tabung", "Area GET"]
-                )
-            with col_f2:
-                cari_item = st.text_input("🔍 Cari Material / Nama Item:")
-
-            df_stock = pd.DataFrame(stock_records) if stock_records else pd.DataFrame(columns=[
-                "_sheet_row", "Tanggal Update", "Area", "Material", "Material Description",
-                "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
-            ])
-
-            if not df_stock.empty:
-                if filter_area != "Semua Area":
-                    df_stock = df_stock[df_stock["Area"] == filter_area].copy()
-                if cari_item.strip():
-                    mask_s = (
-                        df_stock["Material"].astype(str).str.contains(cari_item.strip(), case=False, na=False)
-                        | df_stock["Material Description"].astype(str).str.contains(cari_item.strip(), case=False, na=False)
-                    )
-                    df_stock = df_stock[mask_s].copy()
-
-            edited_stock = st.data_editor(
-                df_stock,
-                hide_index=True,
-                num_rows="fixed",
-                use_container_width=True,
-                column_config={
-                    "_sheet_row": None,
-                    "Tanggal Update": st.column_config.TextColumn("Tanggal Update", disabled=True),
-                    "Area": st.column_config.TextColumn("Area", disabled=True),
-                    "Material": st.column_config.TextColumn("Material", disabled=True),
-                    "Material Description": st.column_config.TextColumn("Material Description", disabled=True),
-                    "Fisik": st.column_config.TextColumn("Fisik (Input Jumlah)"),
-                    "SAP / CONS": st.column_config.TextColumn("SAP / CONS", disabled=True),
-                    "Deviasi": st.column_config.TextColumn("Deviasi", disabled=True),
-                    "BUn": st.column_config.TextColumn("BUn", disabled=True),
-                    "KET": st.column_config.TextColumn("KET"),
-                    "PIC": st.column_config.TextColumn("PIC"),
-                    "Status": st.column_config.SelectboxColumn("Status", options=["OPEN", "DONE"]),
-                },
-                key="editor_oli_tabung_get"
+        # --- SUB-HALAMAN OLI, TABUNG, GET & CONSIGNMENT ---
+        elif menu == "Oli & Storage":
+            render_sub_stok(
+                ws_stock,
+                "Oli & Storage",
+                "🛢️ Update Stock Aktual: Oli & Storage",
+                "Barang milik Stock (SAP) — tinggal klik dan isi kolom Fisik (Input Jumlah) atau KET setiap hari.",
+                is_consignment=False
             )
 
-            if st.button("💾 Simpan Input Stok ke Google Sheets"):
-                try:
-                    batch_updates = []
-                    updated_count = 0
-                    today_now = datetime.today().strftime("%d-%m-%Y")
+        elif menu == "Tabung Gas":
+            render_sub_stok(
+                ws_stock,
+                "Tabung Gas",
+                "🧪 Update Stock Aktual: Tabung Gas",
+                "Tabung isi & tabung kosong — tinggal isi jumlah aktual fisik harian.",
+                is_consignment=False
+            )
 
-                    for _, r_ed in edited_stock.iterrows():
-                        target_row = int(r_ed["_sheet_row"])
-                        lama = raw_stock[target_row - 1] if target_row - 1 < len(raw_stock) else []
-                        while len(lama) < 11:
-                            lama.append("")
+        elif menu == "Area GET":
+            render_sub_stok(
+                ws_stock,
+                "Area GET",
+                "⛏️ Update Stock Aktual: Area GET & Komponen",
+                "Barang GET & komponen Stock (SAP) — isi jumlah aktual fisik harian.",
+                is_consignment=False
+            )
 
-                        fisik_val = str(r_ed.get("Fisik") or "").strip()
-                        ref_val = str(r_ed.get("SAP / CONS") or lama[5] or "").strip()
-                        dev_val = str(hitung_deviasi(fisik_val, ref_val))
-                        ket_val = str(r_ed.get("KET") or "").strip()
-                        status_val = str(r_ed.get("Status") or "OPEN").strip()
+        elif menu == "Consignment":
+            render_sub_stok(
+                ws_stock,
+                "Consignment",
+                "🟡 Update Stock Aktual: Consignment (Oli & GET)",
+                "Khusus barang Consignment (SWI, EON, ELNUSA, TU, BP, KJD, DUMA) — dibandingkan dengan kolom CONS.",
+                is_consignment=True
+            )
 
-                        pic_val = str(r_ed.get("PIC") or "").strip()
-                        if (fisik_val or ket_val or status_val == "DONE") and not pic_val:
-                            pic_val = st.session_state.username
+        elif menu == "Rekap Harian Stok":
+            st.title("📅 Rekap Harian Oli, Tabung, GET & Consignment")
+            st.caption("Pantau keseluruhan data harian (Stock kuning vs Consignment disorot warna kuning) dan unduh laporan CSV.")
+            st.divider()
 
-                        tgl_val = (
-                            today_now
-                            if (
-                                fisik_val != str(lama[4]).strip()
-                                or ket_val != str(lama[8]).strip()
-                                or status_val != str(lama[10]).strip()
-                            )
-                            else (format_tanggal_seragam(lama[0]) or today_now)
-                        )
+            raw_stock = ws_stock.get_all_values() if ws_stock else []
+            if len(raw_stock) > 1:
+                df_rekap = pd.DataFrame(raw_stock[1:], columns=STOCK_HEADERS)
+                df_rekap["Tanggal Update"] = df_rekap["Tanggal Update"].apply(format_tanggal_seragam)
 
-                        baris_baru = [
-                            tgl_val,
-                            str(lama[1]).strip(),
-                            str(lama[2]).strip(),
-                            str(lama[3]).strip(),
-                            fisik_val,
-                            ref_val,
-                            dev_val,
-                            str(lama[7]).strip(),
-                            ket_val,
-                            pic_val,
-                            status_val,
-                        ]
+                filter_sub = st.selectbox(
+                    "Filter Sub Area:",
+                    ["Semua", "Oli & Storage", "Tabung Gas", "Area GET", "Consignment"]
+                )
+                if filter_sub != "Semua":
+                    df_rekap = df_rekap[df_rekap["Sub Area"] == filter_sub].copy()
 
-                        if baris_baru != lama[:11]:
-                            batch_updates.append({
-                                "range": f"A{target_row}:K{target_row}",
-                                "values": [baris_baru]
-                            })
-                            updated_count += 1
+                def highlight_consignment(row):
+                    if "CONSIGNMENT" in str(row.get("Kategori", "")).upper() or str(row.get("Sub Area", "")) == "Consignment":
+                        return ["background-color: rgba(234, 179, 8, 0.25); color: #fef08a; font-weight: 600;"] * len(row)
+                    return [""] * len(row)
 
-                    if batch_updates:
-                        with st.spinner(f"Menyimpan {updated_count} baris stok sekaligus..."):
-                            ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                        st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris stok! Tekan **R** untuk memuat ulang data terbaru.")
-                    else:
-                        st.info("Tidak ada perubahan jumlah stok yang perlu disimpan.")
-                except Exception as e:
-                    st.error(f"Gagal menyimpan data stok: {e}")
+                st.dataframe(
+                    df_rekap.style.apply(highlight_consignment, axis=1),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.divider()
+                csv_stok = df_rekap.to_csv(index=False, sep=';').encode('utf-8')
+                st.download_button(
+                    label="📥 Unduh Rekap Harian Oli, Tabung & GET (CSV)",
+                    data=csv_stok,
+                    file_name=f"Update_Stock_Aktual_{datetime.today().strftime('%d-%m-%Y')}.csv",
+                    mime="text/csv"
+                )
+            else:
+                st.info("Belum ada data stok tersimpan.")
 
         # --- HALAMAN 5: UPLOAD MASSAL EXCEL ---
         elif menu == "Upload Massal Excel":
@@ -775,36 +914,4 @@ else:
                             df_upload = pd.read_csv(uploaded_file, sep=None, engine="python", dtype=str).fillna("")
 
                         if len(df_upload.columns) >= 1:
-                            df_upload.iloc[:, 0] = df_upload.iloc[:, 0].apply(format_tanggal_seragam)
-                        if len(df_upload.columns) >= 5:
-                            df_upload.iloc[:, 4] = df_upload.iloc[:, 4].apply(format_tanggal_seragam)
-
-                        st.divider()
-                        st.write("👀 **Pratinjau Data:**")
-                        st.dataframe(df_upload.head(15), use_container_width=True)
-
-                        if st.button("🚀 Proses & Masukkan ke Google Sheets"):
-                            existing_data = sheet_part.get_all_values()
-                            existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
-
-                            rows_to_add = []
-                            dup = 0
-                            with st.spinner("Sedang melabuhkan data ke Google Sheets..."):
-                                for _, row in df_upload.iterrows():
-                                    vals = [str(v).strip() for v in row.values]
-                                    if len(vals) < 2 or not vals[1]:
-                                        continue
-                                    if vals[1].lower() in existing_wos:
-                                        dup += 1
-                                        continue
-                                    rows_to_add.append(susun_baris_sheet(vals))
-                                    existing_wos.add(vals[1].lower())
-
-                                if rows_to_add:
-                                    sheet_part.append_rows(rows_to_add)
-
-                            st.success(f"🎉 Berhasil mengunggah **{len(rows_to_add)}** data WO baru!")
-                            if dup > 0:
-                                st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
-                    except Exception as e:
-                        st.error(f"Gagal membaca file: {e}")
+                            df_upload.iloc[:, 0] = df_upload
