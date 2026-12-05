@@ -195,17 +195,32 @@ else:
                     height=200,
                     placeholder="04-12-26\t210000331306\tE52027\t\tALI\t12-07-26"
                 )
-
-                if paste_data.strip():
+if paste_data.strip():
                     raw_lines = [line for line in paste_data.splitlines() if line.strip()]
                     parsed_rows = [line.split("\t") for line in raw_lines]
                     max_cols = max((len(r) for r in parsed_rows), default=0)
                     normalized_rows = [r + [""] * (max_cols - len(r)) for r in parsed_rows]
-                    df_paste = pd.DataFrame(normalized_rows)
+
+                    kolom_standar = [
+                        "Tanggal WO", "No WO", "Unit", "Section",
+                        "PIC Penerima Doc", "Tanggal SCH", "No PR",
+                        "PIC Proses PR", "Status Supply", "PIC Penerima Part", "No GI"
+                    ]
+
+                    # Jika pas 5 kolom seperti pola (Tgl WO, No WO, Unit, PIC, Tgl SCH)
+                    if max_cols == 5:
+                        headers = ["Tanggal WO", "No WO", "Unit", "PIC Penerima Doc", "Tanggal SCH"]
+                    else:
+                        headers = [
+                            kolom_standar[i] if i < len(kolom_standar) else f"Kolom {i+1}"
+                            for i in range(max_cols)
+                        ]
+
+                    df_paste = pd.DataFrame(normalized_rows, columns=headers)
 
                     st.divider()
-                    st.write("👀 **Pratinjau Data:**")
-                    st.dataframe(df_paste.head(10), use_container_width=True)
+                    st.write("👀 **Pratinjau Data (Silakan Cross-Check Nama Kolom & Isi):**")
+                    st.dataframe(df_paste.head(15), use_container_width=True)
 
                     if st.button("🚀 Simpan Data Copy-Paste ke Google Sheets"):
                         try:
