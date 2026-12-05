@@ -86,6 +86,54 @@ STOCK_HEADERS = [
 STOCK_SUB_AREAS = ["Oli & Storage", "Tabung Gas", "Area GET"]
 CONS_SUB_AREAS = ["Consignment Oli & Grease", "Consignment GET & Komponen"]
 
+SUB_AREA_THEME = {
+    "Oli & Storage": {
+        "row_bg": "rgba(56, 189, 248, 0.11)",
+        "row_border": "#38bdf8",
+        "badge_bg": "#0284c7",
+        "badge_fg": "#ffffff",
+        "group_bg": "#0c4a6e",
+        "group_fg": "#e0f2fe",
+        "icon": "🛢️"
+    },
+    "Tabung Gas": {
+        "row_bg": "rgba(52, 211, 153, 0.11)",
+        "row_border": "#34d399",
+        "badge_bg": "#059669",
+        "badge_fg": "#ffffff",
+        "group_bg": "#064e3b",
+        "group_fg": "#d1fae5",
+        "icon": "🧪"
+    },
+    "Area GET": {
+        "row_bg": "rgba(192, 132, 252, 0.12)",
+        "row_border": "#c084fc",
+        "badge_bg": "#7e22ce",
+        "badge_fg": "#ffffff",
+        "group_bg": "#3b0764",
+        "group_fg": "#f3e8ff",
+        "icon": "⛏️"
+    },
+    "Consignment Oli & Grease": {
+        "row_bg": "rgba(250, 204, 21, 0.14)",
+        "row_border": "#facc15",
+        "badge_bg": "#eab308",
+        "badge_fg": "#000000",
+        "group_bg": "#713f12",
+        "group_fg": "#fef08a",
+        "icon": "🟡"
+    },
+    "Consignment GET & Komponen": {
+        "row_bg": "rgba(251, 146, 60, 0.14)",
+        "row_border": "#fb923c",
+        "badge_bg": "#ea580c",
+        "badge_fg": "#ffffff",
+        "group_bg": "#7c2d12",
+        "group_fg": "#ffedd5",
+        "icon": "🟠"
+    },
+}
+
 DEFAULT_STOCK_ITEMS = [
     # ================= 1. OLI & STORAGE (STOCK) =================
     ("Oli & Storage", "STOCK", "1400000133", "SUPER COOLANT, KOMATSU SYCG-AF-NACDM", "800", "L", ""),
@@ -226,7 +274,6 @@ def get_or_create_stock_ws(ss):
         if seed_rows:
             ws.append_rows(seed_rows, value_input_option="USER_ENTERED")
     else:
-        # Auto-migrasi baris lama jika Sub Area masih tertulis "Consignment" atau Kategori masih "🟡 CONSIGNMENT"
         migrate_updates = []
         for idx, r in enumerate(existing[1:], start=2):
             bersih = [str(x).strip() for x in r]
@@ -475,13 +522,13 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
 def render_laporan_wa(ws_stock, mode_consignment=False):
     if mode_consignment:
         st.title("🟡 Kirim Laporan WA — CONSIGNMENT")
-        st.caption("Khusus item Consignment (Oli & Grease / GET & Komponen). Klik tombol salin gambar atau teks, lalu buka WA dan tekan Ctrl + V.")
+        st.caption("Warna pembeda: Kuning Emas (Consignment Oli & Grease) & Oranye (Consignment GET & Komponen). Klik Salin Gambar / Unduh PNG HD / Salin Teks.")
         sub_options = ["Semua Consignment"] + CONS_SUB_AREAS
         ref_header = "CONS"
         key_prefix = "wa_cons"
     else:
         st.title("📦 Kirim Laporan WA — STOCK (SAP)")
-        st.caption("Khusus item Stock milik perusahaan (Oli & Storage / Tabung Gas / Area GET). Klik tombol salin gambar atau teks, lalu buka WA dan tekan Ctrl + V.")
+        st.caption("Warna pembeda: Biru (Oli & Storage), Hijau (Tabung Gas), Ungu (Area GET). Klik Salin Gambar / Unduh PNG HD / Salin Teks.")
         sub_options = ["Semua Stock (SAP)"] + STOCK_SUB_AREAS
         ref_header = "SAP"
         key_prefix = "wa_stock"
@@ -501,7 +548,6 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
     df_rekap = pd.DataFrame(raw_stock[1:], columns=STOCK_HEADERS)
     df_rekap["Tanggal Update"] = df_rekap["Tanggal Update"].apply(format_tanggal_seragam)
 
-    # Pisahkan tegas STOCK vs CONSIGNMENT
     if mode_consignment:
         df_rekap = df_rekap[
             (df_rekap["Kategori"].astype(str).str.upper().str.contains("CONSIGNMENT"))
@@ -519,7 +565,8 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
     with c_flt2:
         hanya_terisi = st.checkbox("Hanya yang sudah diinput Fisik", value=False, key=f"chk_{key_prefix}")
 
-    if filter_sub not in ("Semua Stock (SAP)", "Semua Consignment"):
+    is_all_mode = filter_sub in ("Semua Stock (SAP)", "Semua Consignment")
+    if not is_all_mode:
         df_rekap = df_rekap[df_rekap["Sub Area"] == filter_sub].copy()
 
     if hanya_terisi:
@@ -539,7 +586,20 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         f"Tanggal: {tgl_laporan} | Terinput: {total_diinput}/{total_baris} item",
         "----------------------------------------"
     ]
+
+    default_theme = {
+        "row_bg": "rgba(148, 163, 184, 0.10)",
+        "row_border": "#94a3b8",
+        "badge_bg": "#334155",
+        "badge_fg": "#f8fafc",
+        "group_bg": "#1e293b",
+        "group_fg": "#f8fafc",
+        "icon": "•"
+    }
+
     rows_html = []
+    last_sub_area = None
+
     for _, r_item in df_rekap.iterrows():
         tgl_v = str(r_item.get("Tanggal Update", "")).strip()
         sub_v = str(r_item.get("Sub Area", "")).strip()
@@ -551,6 +611,20 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         bun_v = str(r_item.get("BUn", "")).strip()
         ket_v = str(r_item.get("KET", "")).strip()
 
+        theme = SUB_AREA_THEME.get(sub_v, default_theme)
+
+        if is_all_mode and sub_v != last_sub_area:
+            last_sub_area = sub_v
+            sub_count = int((df_rekap["Sub Area"] == sub_v).sum())
+            wa_lines.append(f"\n*{theme['icon']} {sub_v.upper()} ({sub_count} item)*")
+            rows_html.append(
+                f"<tr class='group-row'>"
+                f"<td colspan='9' style='background:{theme['group_bg']}; color:{theme['group_fg']}; "
+                f"border-left:5px solid {theme['row_border']}; font-weight:800; padding:8px 11px;'>"
+                f"{html.escape(theme['icon'])} {html.escape(sub_v.upper())} — {sub_count} ITEM"
+                f"</td></tr>"
+            )
+
         fis_tampil = fis_v if fis_v != "" else "-"
         dev_tampil = f" | Dev: {dev_v}" if dev_v != "" else ""
         ket_tampil = f" ({ket_v})" if ket_v != "" else ""
@@ -558,29 +632,38 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             f"- {mat_v} | {desc_v} -> Fisik: *{fis_tampil}* {bun_v} ({ref_header}: {ref_v}{dev_tampil}){ket_tampil}"
         )
 
-        tr_class = "row-cons" if mode_consignment else "row-stock"
+        badge_html = (
+            f"<span style='background:{theme['badge_bg']}; color:{theme['badge_fg']}; "
+            f"padding:3px 8px; border-radius:5px; font-weight:800; font-size:0.78rem; white-space:nowrap;'>"
+            f"{html.escape(theme['icon'])} {html.escape(sub_v)}</span>"
+        )
+
         cells = [
             f"<span class='nowrap'>{html.escape(tgl_v)}</span>",
-            html.escape(sub_v),
+            badge_html,
             f"<span class='nowrap'>{html.escape(mat_v)}</span>",
             html.escape(desc_v),
-            f"<span class='nowrap'>{html.escape(fis_v)}</span>",
+            f"<span class='nowrap' style='font-weight:700;'>{html.escape(fis_v)}</span>",
             f"<span class='nowrap'>{html.escape(ref_v)}</span>",
             f"<span class='nowrap'>{html.escape(dev_v)}</span>",
             f"<span class='nowrap'>{html.escape(bun_v)}</span>",
             html.escape(ket_v),
         ]
-        rows_html.append(f"<tr class='{tr_class}'><td>" + "</td><td>".join(cells) + "</td></tr>")
+        rows_html.append(
+            f"<tr style='background:{theme['row_bg']}; border-left:5px solid {theme['row_border']};'>"
+            f"<td>" + "</td><td>".join(cells) + "</td></tr>"
+        )
 
     wa_plain_text = "\n".join(wa_lines)
     wa_text_json = json.dumps(wa_plain_text)
     judul_kartu_json = json.dumps(judul_teks)
     tgl_kartu_json = json.dumps(tgl_laporan)
+    file_png_json = json.dumps(f"Laporan_{'Consignment' if mode_consignment else 'Stock'}_{filter_sub}_{tgl_laporan}.png".replace(" ", "_"))
 
     table_rows_html = (
         "".join(rows_html)
         if rows_html
-        else "<tr><td colspan='9' style='text-align:center;'>Tidak ada data untuk filter ini.</td></tr>"
+        else "<tr><td colspan='9' style='text-align:center; padding:14px;'>Tidak ada data untuk filter ini.</td></tr>"
     )
 
     accent_color = "#eab308" if mode_consignment else "#38bdf8"
@@ -595,9 +678,9 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
     <style>
         body {{
             margin: 0;
-            padding: 4px 0;
+            padding: 4px 0 12px 0;
             background: transparent;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         }}
         .action-bar {{
             display: flex;
@@ -613,11 +696,24 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             padding: 9px 15px;
             border-radius: 8px;
             font-weight: 700;
-            font-size: 0.88rem;
+            font-size: 0.9rem;
             cursor: pointer;
         }}
         .btn-wa:hover {{
             filter: brightness(1.08);
+        }}
+        .btn-dl {{
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 9px 15px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }}
+        .btn-dl:hover {{
+            background: #3b82f6;
         }}
         .btn-txt {{
             background: #eab308;
@@ -626,48 +722,53 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             padding: 9px 15px;
             border-radius: 8px;
             font-weight: 700;
-            font-size: 0.88rem;
+            font-size: 0.9rem;
             cursor: pointer;
         }}
         .btn-txt:hover {{
             background: #facc15;
         }}
         .status-msg {{
-            font-size: 0.85rem;
-            font-weight: 600;
+            font-size: 0.88rem;
+            font-weight: 700;
             color: #facc15;
         }}
+        .wa-scroll-outer {{
+            width: 100%;
+            overflow-x: auto;
+        }}
         .wa-card {{
-            background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+            min-width: 1160px;
+            background: linear-gradient(180deg, #111827 0%, #0b1120 100%);
             border: 2px solid {accent_color};
             border-radius: 12px;
-            padding: 18px 20px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            padding: 20px 22px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
         }}
         .wa-header {{
             display: flex;
             justify-content: space-between;
             align-items: center;
             border-bottom: 1px solid #334155;
-            padding-bottom: 10px;
+            padding-bottom: 12px;
             margin-bottom: 12px;
-            flex-wrap: wrap;
-            gap: 8px;
+            gap: 10px;
         }}
         .wa-title {{
-            font-size: 1.12rem;
+            font-size: 1.25rem;
             font-weight: 800;
             color: #f8fafc;
             margin: 0;
+            letter-spacing: 0.2px;
         }}
         .wa-date {{
             background-color: #1e293b;
             color: {accent_color};
             border: 1px solid {accent_color};
-            padding: 4px 10px;
+            padding: 5px 12px;
             border-radius: 6px;
-            font-size: 0.84rem;
-            font-weight: 700;
+            font-size: 0.92rem;
+            font-weight: 800;
             white-space: nowrap;
         }}
         .wa-stats {{
@@ -678,71 +779,61 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         }}
         .wa-pill {{
             background-color: #1e293b;
-            border: 1px solid #334155;
+            border: 1px solid #475569;
             border-radius: 8px;
-            padding: 6px 12px;
-            font-size: 0.83rem;
-            color: #e2e8f0;
+            padding: 6px 13px;
+            font-size: 0.9rem;
+            color: #f1f5f9;
         }}
         .wa-pill strong {{
             color: {accent_color};
         }}
-        .wa-table-wrap {{
-            width: 100%;
-            overflow-x: auto;
-        }}
         table.wa-table {{
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.81rem;
-            color: #f1f5f9;
+            font-size: 0.9rem;
+            color: #f8fafc;
         }}
         table.wa-table th {{
             background-color: #1e293b;
-            color: #f8fafc;
-            font-weight: 700;
+            color: #ffffff;
+            font-weight: 800;
             text-align: left;
-            padding: 8px 9px;
+            padding: 10px 11px;
             border: 1px solid #475569;
             white-space: nowrap;
+            font-size: 0.9rem;
         }}
         table.wa-table td {{
-            padding: 7px 9px;
+            padding: 8px 11px;
             border: 1px solid #334155;
-            vertical-align: top;
-            word-break: break-word;
+            vertical-align: middle;
+            line-height: 1.35;
         }}
         .nowrap {{
             white-space: nowrap;
-        }}
-        table.wa-table tr.row-stock:nth-child(even) td {{
-            background-color: rgba(30, 41, 59, 0.45);
-        }}
-        table.wa-table tr.row-cons td {{
-            background-color: rgba(234, 179, 8, 0.18);
-            color: #fef08a;
-            font-weight: 600;
         }}
     </style>
     </head>
     <body>
         <div class="action-bar">
             <button class="btn-wa" onclick="salinGambarWA()">📸 Salin Gambar ke Clipboard (Paste di WA)</button>
+            <button class="btn-dl" onclick="unduhGambarHD()">⬇️ Simpan Gambar PNG HD</button>
             <button class="btn-txt" onclick="salinTeksWA()">📋 Salin Teks WA</button>
             <span id="waStatus" class="status-msg"></span>
         </div>
 
-        <div id="laporanCard" class="wa-card">
-            <div class="wa-header">
-                <p id="cardTitleText" class="wa-title"></p>
-                <span id="cardDateText" class="wa-date"></span>
-            </div>
-            <div class="wa-stats">
-                <div class="wa-pill">Kategori: <strong>{"CONSIGNMENT (CONS)" if mode_consignment else "STOCK (SAP)"}</strong></div>
-                <div class="wa-pill">Total Item: <strong>{total_baris}</strong></div>
-                <div class="wa-pill">Sudah Diinput Fisik: <strong>{total_diinput} / {total_baris}</strong></div>
-            </div>
-            <div class="wa-table-wrap">
+        <div class="wa-scroll-outer">
+            <div id="laporanCard" class="wa-card">
+                <div class="wa-header">
+                    <p id="cardTitleText" class="wa-title"></p>
+                    <span id="cardDateText" class="wa-date"></span>
+                </div>
+                <div class="wa-stats">
+                    <div class="wa-pill">Kategori: <strong>{"CONSIGNMENT (CONS)" if mode_consignment else "STOCK (SAP)"}</strong></div>
+                    <div class="wa-pill">Total Item: <strong>{total_baris}</strong></div>
+                    <div class="wa-pill">Sudah Diinput Fisik: <strong>{total_diinput} / {total_baris}</strong></div>
+                </div>
                 <table class="wa-table">
                     <thead>
                         <tr>
@@ -768,6 +859,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             const WA_TEXT = {wa_text_json};
             const CARD_TITLE = {judul_kartu_json};
             const CARD_DATE = "📅 " + {tgl_kartu_json};
+            const FILE_PNG_NAME = {file_png_json};
 
             document.getElementById("cardTitleText").textContent = "{icon_prefix}" + CARD_TITLE;
             document.getElementById("cardDateText").textContent = CARD_DATE;
@@ -776,32 +868,53 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
                 document.getElementById("waStatus").textContent = msg;
             }}
 
-            async function salinGambarWA() {{
-                setStatus("⏳ Menyiapkan gambar...");
-                try {{
-                    const cardEl = document.getElementById("laporanCard");
-                    const canvas = await html2canvas(cardEl, {{
-                        backgroundColor: "#0f172a",
-                        scale: 2,
-                        useCORS: true
-                    }});
+            async function buatCanvasHD() {{
+                const cardEl = document.getElementById("laporanCard");
+                return await html2canvas(cardEl, {{
+                    backgroundColor: "#0b1120",
+                    scale: 3,
+                    useCORS: true,
+                    width: cardEl.scrollWidth,
+                    height: cardEl.scrollHeight,
+                    windowWidth: cardEl.scrollWidth,
+                    windowHeight: cardEl.scrollHeight
+                }});
+            }}
 
+            async function salinGambarWA() {{
+                setStatus("⏳ Menyiapkan gambar HD...");
+                try {{
+                    const canvas = await buatCanvasHD();
                     canvas.toBlob(async function(blob) {{
                         if (!blob) {{
-                            setStatus("⚠️ Gagal membuat gambar, gunakan tombol Salin Teks WA.");
+                            setStatus("⚠️ Gagal membuat gambar, klik Simpan Gambar PNG HD atau Salin Teks WA.");
                             return;
                         }}
                         try {{
                             await navigator.clipboard.write([
                                 new ClipboardItem({{ "image/png": blob }})
                             ]);
-                            setStatus("✅ Gambar tersalin! Buka WA lalu tekan Ctrl + V untuk paste.");
+                            setStatus("✅ Gambar HD tersalin! Buka WA lalu tekan Ctrl + V.");
                         }} catch (err) {{
-                            setStatus("⚠️ Browser memblokir copy gambar langsung, klik Salin Teks WA atau screenshot.");
+                            setStatus("⚠️ Clipboard gambar diblokir browser, klik Simpan Gambar PNG HD.");
                         }}
                     }}, "image/png");
                 }} catch (e) {{
-                    setStatus("⚠️ Gagal render gambar, klik Salin Teks WA.");
+                    setStatus("⚠️ Gagal render gambar, klik Simpan Gambar PNG HD atau Salin Teks WA.");
+                }}
+            }}
+
+            async function unduhGambarHD() {{
+                setStatus("⏳ Mengunduh PNG HD...");
+                try {{
+                    const canvas = await buatCanvasHD();
+                    const link = document.createElement("a");
+                    link.download = FILE_PNG_NAME;
+                    link.href = canvas.toDataURL("image/png");
+                    link.click();
+                    setStatus("✅ PNG HD terunduh! Kirim ke WA supaya hasil paling tajam.");
+                }} catch (e) {{
+                    setStatus("⚠️ Gagal mengunduh PNG.");
                 }}
             }}
 
@@ -823,7 +936,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
     </body>
     </html>
     """
-    estimated_height = max(360, min(1800, 220 + total_baris * 38))
+    estimated_height = max(420, min(2600, 260 + total_baris * 46 + (160 if is_all_mode else 0)))
     components.html(widget_html, height=estimated_height, scrolling=True)
 
 # --- DAFTAR AKUN & HAK AKSES TIM ---
