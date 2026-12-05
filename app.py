@@ -146,58 +146,85 @@ else:
                         except Exception as e:
                             st.error(f"Gagal menyimpan data: {e}")
 
-        # --- MENU 2: UPLOAD MASSAL EXCEL ---
+       # --- MENU 2: INPUT MASSAL (COPY-PASTE / EXCEL) ---
         elif menu == "📂 Upload Massal Excel":
-            st.title("📂 Upload Massal Data WO (Excel / CSV)")
-            st.markdown("*Unggah file Excel berisi banyak data WO sekaligus untuk menghemat waktu.*")
+            st.title("📂 Input Massal Data WO (Super Simpel)")
             
-            # Tombol unduh template contoh
-            sample_data = pd.DataFrame(columns=[
-                "Tanggal WO", "No WO", "Unit", "Section", 
-                "PIC Penerima Doc", "Tanggal SCH", "No PR", 
-                "PIC Proses PR", "Status Supply", "PIC Penerima Part", "No GI"
-            ])
-            csv_sample = sample_data.to_csv(index=False).encode('utf-8')
-            st.download_button(
-                label="📥 Unduh Format Template Excel/CSV",
-                data=csv_sample,
-                file_name="Template_Upload_WO_WHS.csv",
-                mime="text/csv"
-            )
+            tab1, tab2 = st.tabs(["📋 Copy-Paste dari Excel (Paling Cepat)", "📁 Upload File Excel (.xlsx / .csv)"])
             
-            st.markdown("---")
-            uploaded_file = st.file_uploader("Pilih file CSV atau Excel (.csv)", type=["csv"])
-            
-            if uploaded_file is not None:
-                try:
-                    df_upload = pd.read_csv(uploaded_file)
-                    st.subheader("👀 Pratinjau Data yang Akan Diupload:")
-                    st.dataframe(df_upload.head(), use_container_width=True)
+            # TAB 1: COPY PASTE LANGSUNG DARI EXCEL
+            with tab1:
+                st.markdown("1. Blok baris data di Excel (tanpa judul kolom), tekan **Ctrl + C**.")
+                st.markdown("2. Klik kotak di bawah, tekan **Ctrl + V**, lalu klik tombol simpan.")
+                
+                paste_data = st.text_area("Tempel (Paste) data dari Excel di sini:", height=200, placeholder="04-12-26\t210000331306\tE52027\t...\tALI\t12-07-26")
+                
+                if paste_data.strip():
+                    import io
+                    df_paste = pd.read_csv(io.StringIO(paste_data), sep="\t", header=None, dtype=str).fillna("")
+                    st.write("👀 **Pratinjau Data:**")
+                    st.dataframe(df_paste.head(10), use_container_width=True)
                     
-                    if st.button("🚀 Proses & Masukkan ke Google Sheets"):
+                    if st.button("🚀 Simpan Data Copy-Paste ke Google Sheets"):
                         existing_data = sheet.get_all_values()
                         existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
                         
-                        success_count = 0
-                        duplicate_count = 0
+                        rows_to_add = []
+                        dup = 0
+                        for _, row in df_paste.iterrows():
+                            vals = [str(v).strip() for v in row.values]
+                            if len(vals) < 2 or not vals[1]:
+                                continue
+                            if vals[1].lower() in existing_wos:
+                                dup += 1
+                                continue
+                            rows_to_add.append(vals)
+                            existing_wos.add(vals[1].lower())
+                            
+                        if rows_to_add:
+                            sheet.append_rows(rows_to_add)
+                        st.success(f"🎉 Berhasil memasukkan **{len(rows_to_add)}** data WO ke Google Sheets!")
+                        if dup > 0:
+                            st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
+
+            # TAB 2: UPLOAD FILE EXCEL / CSV OTOMATIS
+            with tab2:
+                uploaded_file = st.file_uploader("Pilih file Excel (.xlsx) atau CSV (.csv)", type=["xlsx", "xls", "csv"])
+                
+                if uploaded_file is not None:
+                    try:
+                        if uploaded_file.name.endswith(('.xlsx', '.xls')):
+                            df_upload = pd.read_excel(uploaded_file, dtype=str).fillna("")
+                        else:
+                            # Otomatis deteksi pemisah koma (,) atau titik koma (;)
+                            df_upload = pd.read_csv(uploaded_file, sep=None, engine="python", dtype=str).fillna("")
                         
-                        with st.spinner("Sedang melabuhkan data ke Google Sheets..."):
+                        st.write("👀 **Pratinjau Data (Harus terpisah per kolom):**")
+                        st.dataframe(df_upload.head(10), use_container_width=True)
+                        
+                        if st.button("🚀 Proses & Masukkan ke Google Sheets"):
+                            existing_data = sheet.get_all_values()
+                            existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
+                            
+                            rows_to_add = []
+                            dup = 0
                             for _, row in df_upload.iterrows():
-                                no_wo_val = str(row.iloc[1]).strip()
-                                if no_wo_val.lower() in existing_wos:
-                                    duplicate_count += 1
+                                vals = [str(v).strip() for v in row.values]
+                                if len(vals) < 2 or not vals[1]:
                                     continue
-                                    
-                                row_data = [str(val) for val in row.values]
-                                sheet.append_row(row_data)
-                                existing_wos.add(no_wo_val.lower())
-                                success_count += 1
+                                if vals[1].lower() in existing_wos:
+                                    dup += 1
+                                    continue
+                                rows_to_add.append(vals)
+                                existing_wos.add(vals[1].lower())
                                 
-                        st.success(f"🎉 Berhasil mengunggah **{success_count}** data WO baru!")
-                        if duplicate_count > 0:
-                            st.warning(f"⚠️ Melewati **{duplicate_count}** data karena No WO sudah tercatat sebelumnya.")
-                except Exception as e:
-                    st.error(f"Terjadi kesalahan saat membaca file: {e}")
+                            if rows_to_add:
+                                sheet.append_rows(rows_to_add)
+                            st.success(f"🎉 Berhasil mengunggah **{len(rows_to_add)}** data WO baru!")
+                            if dup > 0:
+                                st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
+                    except Exception as e:
+                        st.error(f"Gagal membaca file: {e}")
 
         # --- MENU 3: MONITORING ---
         elif menu == "📜 Monitoring & Arsip Data":
