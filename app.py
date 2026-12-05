@@ -71,7 +71,6 @@ STOCK_HEADERS = [
     "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
 ]
 
-# Daftar item awal Oli Storage, Tabung, dan Area GET (teman-teman tinggal isi Fisik / jumlahnya)
 DEFAULT_STOCK_ITEMS = [
     # Oli & Storage
     ("Oli Storage", "1400000133", "SUPER COOLANT, KOMATSU SYCG-AF-NACDM", "800", "L", ""),
@@ -137,7 +136,6 @@ def get_or_create_stock_ws(ss):
         ws.append_row(STOCK_HEADERS)
         existing = [STOCK_HEADERS]
 
-    # Jika belum ada baris data item, isi otomatis daftar item bawaan
     if len(existing) == 1:
         seed_rows = [
             [
@@ -521,13 +519,18 @@ else:
             except Exception as e:
                 st.warning(f"Gagal memuat data: {e}")
 
-        # --- HALAMAN 4: MONITORING OLI, TABUNG & GET (ITEM SUDAH ADA, TINGGAL INPUT JUMLAH) ---
+        # --- HALAMAN 4: MONITORING OLI, TABUNG & GET ---
         elif menu == "Monitoring Oli, Tabung & GET":
             st.title("🛢️⛏️ Monitoring Oli, Tabung & GET")
             st.caption("Daftar item Oli Storage, Tabung, dan Area GET sudah tersedia — teman-teman tinggal klik dan isi jumlah Fisik, KET, atau Status.")
             st.divider()
 
-            raw_stock = ws_stock.get_all_values() if ws_stock else []
+            try:
+                raw_stock = ws_stock.get_all_values() if ws_stock else []
+            except Exception as e:
+                st.error(f"Gagal membaca data stok: {e}")
+                raw_stock = []
+
             stock_records = []
             for idx, r in enumerate(raw_stock[1:], start=2):
                 bersih = [str(x).strip() for x in r]
@@ -613,4 +616,195 @@ else:
                         ket_val = str(r_ed.get("KET") or "").strip()
                         status_val = str(r_ed.get("Status") or "OPEN").strip()
 
-                        # Jika ada input Fisik atau KET, set PIC
+                        pic_val = str(r_ed.get("PIC") or "").strip()
+                        if (fisik_val or ket_val or status_val == "DONE") and not pic_val:
+                            pic_val = st.session_state.username
+
+                        tgl_val = (
+                            today_now
+                            if (
+                                fisik_val != str(lama[4]).strip()
+                                or ket_val != str(lama[8]).strip()
+                                or status_val != str(lama[10]).strip()
+                            )
+                            else (format_tanggal_seragam(lama[0]) or today_now)
+                        )
+
+                        baris_baru = [
+                            tgl_val,
+                            str(lama[1]).strip(),
+                            str(lama[2]).strip(),
+                            str(lama[3]).strip(),
+                            fisik_val,
+                            ref_val,
+                            dev_val,
+                            str(lama[7]).strip(),
+                            ket_val,
+                            pic_val,
+                            status_val,
+                        ]
+
+                        if baris_baru != lama[:11]:
+                            batch_updates.append({
+                                "range": f"A{target_row}:K{target_row}",
+                                "values": [baris_baru]
+                            })
+                            updated_count += 1
+
+                    if batch_updates:
+                        with st.spinner(f"Menyimpan {updated_count} baris stok sekaligus..."):
+                            ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                        st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris stok! Tekan **R** untuk memuat ulang data terbaru.")
+                    else:
+                        st.info("Tidak ada perubahan jumlah stok yang perlu disimpan.")
+                except Exception as e:
+                    st.error(f"Gagal menyimpan data stok: {e}")
+
+        # --- HALAMAN 5: UPLOAD MASSAL EXCEL ---
+        elif menu == "Upload Massal Excel":
+            st.title("📂 Input Massal Data WO (Super Simpel)")
+            st.caption("Format tanggal otomatis diseragamkan ke DD-MM-YYYY (contoh: 04-12-2026) dan kolom Section tidak dipakai.")
+
+            st.info(
+                "**Urutan Kolom Tanpa Section:**\n\n"
+                "1. **Tanggal WO** | 2. **No WO** *(Wajib)* | 3. **Unit** | "
+                "4. **PIC Penerima Doc** | 5. **Tanggal SCH** | 6. **No PR** | 7. **PIC Proses PR** | "
+                "8. **Status Supply** | 9. **PIC Penerima Part** | 10. **No GI**\n\n"
+                "*Catatan: Kolom yang belum ada datanya boleh dikosongkan saja di Excel.*"
+            )
+
+            st.divider()
+
+            tab1, tab2 = st.tabs(["📋 Copy-Paste dari Excel (Paling Cepat)", "📁 Upload File Excel (.xlsx / .csv)"])
+
+            kolom_tanpa_section = [
+                "Tanggal WO", "No WO", "Unit",
+                "PIC Penerima Doc", "Tanggal SCH", "No PR",
+                "PIC Proses PR", "Status Supply", "PIC Penerima Part", "No GI"
+            ]
+
+            with tab1:
+                st.markdown("1. Blok baris data di Excel (**tanpa baris judul kolom**), lalu tekan **Ctrl + C**.")
+                st.markdown("2. Klik kotak di bawah, tekan **Ctrl + V**, lalu cross-check tabel pratinjau sebelum menyimpan.")
+
+                st.divider()
+
+                paste_data = st.text_area(
+                    "Tempel (Paste) data dari Excel di sini:",
+                    height=200,
+                    placeholder="04-12-26\t210000331306\tE52027\tALI\t12-07-26"
+                )
+
+                if paste_data.strip():
+                    raw_lines = [line for line in paste_data.splitlines() if line.strip()]
+                    parsed_rows = [line.split("\t") for line in raw_lines]
+                    max_cols = max((len(r) for r in parsed_rows), default=0)
+                    normalized_rows = [r + [""] * (max_cols - len(r)) for r in parsed_rows]
+
+                    display_rows = []
+                    for r in normalized_rows:
+                        r_copy = list(r)
+                        if len(r_copy) >= 1:
+                            r_copy[0] = format_tanggal_seragam(r_copy[0])
+                        if len(r_copy) >= 5:
+                            r_copy[4] = format_tanggal_seragam(r_copy[4])
+                        display_rows.append(r_copy)
+
+                    if max_cols == 5:
+                        headers = ["Tanggal WO", "No WO", "Unit", "PIC Penerima Doc", "Tanggal SCH"]
+                    else:
+                        headers = [
+                            kolom_tanpa_section[i] if i < len(kolom_tanpa_section) else f"Kolom {i+1}"
+                            for i in range(max_cols)
+                        ]
+
+                    df_paste = pd.DataFrame(display_rows, columns=headers)
+
+                    st.divider()
+                    st.write("👀 **Pratinjau Data (Cross-Check Nama Kolom & Tanggal DD-MM-YYYY):**")
+                    st.dataframe(df_paste.head(15), use_container_width=True)
+
+                    if st.button("🚀 Simpan Data Copy-Paste ke Google Sheets"):
+                        try:
+                            existing_data = sheet_part.get_all_values()
+                            existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
+
+                            rows_to_add = []
+                            dup = 0
+                            with st.spinner("Sedang melabuhkan data ke Google Sheets..."):
+                                for r in normalized_rows:
+                                    if len(r) < 2 or not str(r[1]).strip():
+                                        continue
+                                    no_wo_val = str(r[1]).strip()
+                                    if no_wo_val.lower() in existing_wos:
+                                        dup += 1
+                                        continue
+                                    rows_to_add.append(susun_baris_sheet(r))
+                                    existing_wos.add(no_wo_val.lower())
+
+                                if rows_to_add:
+                                    sheet_part.append_rows(rows_to_add)
+
+                            st.success(f"🎉 Berhasil memasukkan **{len(rows_to_add)}** data WO ke Google Sheets!")
+                            if dup > 0:
+                                st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
+                        except Exception as e:
+                            st.error(f"Gagal menyimpan data: {e}")
+
+            with tab2:
+                st.markdown("Unggah file `.xlsx` atau `.csv` yang berisi baris data WO (tanpa kolom Section).")
+
+                sample_data = pd.DataFrame(columns=kolom_tanpa_section)
+                csv_sample = sample_data.to_csv(index=False).encode('utf-8')
+                st.download_button(
+                    label="📥 Unduh Format Template CSV (Tanpa Section)",
+                    data=csv_sample,
+                    file_name="Template_Upload_WO_WHS.csv",
+                    mime="text/csv"
+                )
+
+                st.divider()
+
+                uploaded_file = st.file_uploader("Pilih file Excel (.xlsx) atau CSV (.csv)", type=["xlsx", "xls", "csv"])
+
+                if uploaded_file is not None:
+                    try:
+                        if uploaded_file.name.endswith(('.xlsx', '.xls')):
+                            df_upload = pd.read_excel(uploaded_file, dtype=str).fillna("")
+                        else:
+                            df_upload = pd.read_csv(uploaded_file, sep=None, engine="python", dtype=str).fillna("")
+
+                        if len(df_upload.columns) >= 1:
+                            df_upload.iloc[:, 0] = df_upload.iloc[:, 0].apply(format_tanggal_seragam)
+                        if len(df_upload.columns) >= 5:
+                            df_upload.iloc[:, 4] = df_upload.iloc[:, 4].apply(format_tanggal_seragam)
+
+                        st.divider()
+                        st.write("👀 **Pratinjau Data:**")
+                        st.dataframe(df_upload.head(15), use_container_width=True)
+
+                        if st.button("🚀 Proses & Masukkan ke Google Sheets"):
+                            existing_data = sheet_part.get_all_values()
+                            existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
+
+                            rows_to_add = []
+                            dup = 0
+                            with st.spinner("Sedang melabuhkan data ke Google Sheets..."):
+                                for _, row in df_upload.iterrows():
+                                    vals = [str(v).strip() for v in row.values]
+                                    if len(vals) < 2 or not vals[1]:
+                                        continue
+                                    if vals[1].lower() in existing_wos:
+                                        dup += 1
+                                        continue
+                                    rows_to_add.append(susun_baris_sheet(vals))
+                                    existing_wos.add(vals[1].lower())
+
+                                if rows_to_add:
+                                    sheet_part.append_rows(rows_to_add)
+
+                            st.success(f"🎉 Berhasil mengunggah **{len(rows_to_add)}** data WO baru!")
+                            if dup > 0:
+                                st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
+                    except Exception as e:
+                        st.error(f"Gagal membaca file: {e}")
