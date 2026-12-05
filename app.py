@@ -15,7 +15,7 @@ st.set_page_config(
 )
 
 BG_THEME_SVG = (
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23070b14'/%3E%3Cstop offset='55%25' stop-color='%230c1526'/%3E%3Cstop offset='100%25' stop-color='%2307111e'/%3E%3C/linearGradient%3E%3CradialGradient id='goldGlow' cx='78%25' cy='24%25' r='34%25'%3E%3Cstop offset='0%25' stop-color='%23d4af37' stop-opacity='0.20'/%3E%3Cstop offset='100%25' stop-color='%23d4af37' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='seaGlow' cx='22%25' cy='78%25' r='38%25'%3E%3Cstop offset='0%25' stop-color='%2338bdf8' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1600' height='900' fill='url(%23sky)'/%3E%3Crect width='1600' height='900' fill='url(%23goldGlow)'/%3E%3Crect width='1600' height='900' fill='url(%23seaGlow)'/%3E%3Cg stroke='%23d4af37' stroke-opacity='0.10' fill='none'%3E%3Ccircle cx='1260' cy='220' r='175' stroke-width='1.5'/%3E%3Ccircle cx='1260' cy='220' r='140' stroke-width='1' stroke-dasharray='6 6'/%3E%3Ccircle cx='1260' cy='220' r='95' stroke-width='1'/%3E%3Cline x1='1260' y1='25' x2='1260' y2='415' stroke-width='1'/%3E%3Cline x1='1065' y1='220' x2='1455' y2='220' stroke-width='1'/%3E%3Cline x1='1122' y1='82' x2='1398' y2='358' stroke-width='0.8'/%3E%3Cline x1='1398' y1='82' x2='1122' y2='358' stroke-width='0.8'/%3E%3Cpolygon points='1260,65 1272,220 1260,375 1248,220' fill='%23d4af37' fill-opacity='0.08'/%3E%3Cpolygon points='1105,220 1260,208 1415,220 1260,232' fill='%2338bdf8' fill-opacity='0.07'/%3E%3C/g%3E%3Cg fill='%23f8fafc' fill-opacity='0.22'%3E%3Ccircle cx='180' cy='110' r='2'/%3E%3Ccircle cx='420' cy='75' r='1.5'/%3E%3Ccircle cx='690' cy='140' r='2'/%3E%3Ccircle cx='940' cy='85' r='1.5'/%3E%3Ccircle cx='1510' cy='125' r='2'/%3E%3Ccircle cx='310' cy='230' r='1.5'/%3E%3Ccircle cx='850' cy='210' r='1.5'/%3E%3C/g%3E%3Cg stroke='%2338bdf8' stroke-opacity='0.14' stroke-width='2' fill='none'%3E%3Cpath d='M-40 690 Q 160 655, 360 690 T 760 690 T 1160 690 T 1640 690'/%3E%3Cpath d='M-40 735 Q 200 700, 440 735 T 920 735 T 1400 735 T 1680 735'/%3E%3Cpath d='M-40 780 Q 180 745, 400 780 T 840 780 T 1280 780 T 1660 780'/%3E%3Cpath d='M-40 825 Q 220 792, 480 825 T 1000 825 T 1520 825 T 1700 825'/%3E%3C/g%3E%3C/svg%3E"
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23080e1a'/%3E%3Cstop offset='50%25' stop-color='%230d192e'/%3E%3Cstop offset='100%25' stop-color='%23071222'/%3E%3C/linearGradient%3E%3CradialGradient id='goldGlow' cx='76%25' cy='26%25' r='38%25'%3E%3Cstop offset='0%25' stop-color='%23eab308' stop-opacity='0.30'/%3E%3Cstop offset='60%25' stop-color='%23d4af37' stop-opacity='0.09'/%3E%3Cstop offset='100%25' stop-color='%23d4af37' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='seaGlow' cx='24%25' cy='76%25' r='42%25'%3E%3Cstop offset='0%25' stop-color='%2338bdf8' stop-opacity='0.22'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1600' height='900' fill='url(%23sky)'/%3E%3Crect width='1600' height='900' fill='url(%23goldGlow)'/%3E%3Crect width='1600' height='900' fill='url(%23seaGlow)'/%3E%3Cg stroke='%23d4af37' stroke-opacity='0.22' fill='none'%3E%3Ccircle cx='1220' cy='240' r='190' stroke-width='2'/%3E%3Ccircle cx='1220' cy='240' r='152' stroke-width='1.3' stroke-dasharray='8 6'/%3E%3Ccircle cx='1220' cy='240' r='105' stroke-width='1.4'/%3E%3Ccircle cx='1220' cy='240' r='28' stroke-width='1.5'/%3E%3Cline x1='1220' y1='30' x2='1220' y2='450' stroke-width='1.3'/%3E%3Cline x1='1010' y1='240' x2='1430' y2='240' stroke-width='1.3'/%3E%3Cline x1='1072' y1='92' x2='1368' y2='388' stroke-width='1'/%3E%3Cline x1='1368' y1='92' x2='1072' y2='388' stroke-width='1'/%3E%3Cpolygon points='1220,55 1236,240 1220,425 1204,240' fill='%23eab308' fill-opacity='0.16'/%3E%3Cpolygon points='1035,240 1220,224 1405,240 1220,256' fill='%2338bdf8' fill-opacity='0.14'/%3E%3C/g%3E%3Cg stroke='%23eab308' stroke-opacity='0.16' stroke-width='2' fill='none'%3E%3Ccircle cx='330' cy='250' r='115' stroke-dasharray='5 5'/%3E%3Cline x1='330' y1='155' x2='330' y2='345'/%3E%3Cpath d='M285 295 Q330 355 375 295'/%3E%3Ccircle cx='330' cy='150' r='10'/%3E%3C/g%3E%3Cg fill='%23fde68a' fill-opacity='0.36'%3E%3Ccircle cx='160' cy='105' r='2.5'/%3E%3Ccircle cx='460' cy='70' r='2'/%3E%3Ccircle cx='740' cy='135' r='2.5'/%3E%3Ccircle cx='960' cy='85' r='2'/%3E%3Ccircle cx='1490' cy='115' r='2.5'/%3E%3Ccircle cx='240' cy='430' r='2'/%3E%3Ccircle cx='880' cy='410' r='2'/%3E%3C/g%3E%3Cg stroke='%2338bdf8' stroke-opacity='0.24' stroke-width='2.2' fill='none'%3E%3Cpath d='M-40 675 Q 160 638, 360 675 T 760 675 T 1160 675 T 1640 675'/%3E%3Cpath d='M-40 722 Q 200 685, 440 722 T 920 722 T 1400 722 T 1680 722'/%3E%3Cpath d='M-40 770 Q 180 732, 400 770 T 840 770 T 1280 770 T 1660 770'/%3E%3Cpath d='M-40 818 Q 220 782, 480 818 T 1000 818 T 1520 818 T 1700 818'/%3E%3C/g%3E%3C/svg%3E"
 )
 
 st.markdown(f"""
@@ -23,7 +23,7 @@ st.markdown(f"""
     .stApp {{
         background-color: #070b14;
         background-image:
-            linear-gradient(180deg, rgba(7, 11, 20, 0.72) 0%, rgba(7, 11, 20, 0.84) 100%),
+            linear-gradient(180deg, rgba(7, 11, 20, 0.44) 0%, rgba(7, 11, 20, 0.62) 100%),
             url("{BG_THEME_SVG}");
         background-size: cover, cover;
         background-position: center center, center center;
@@ -33,10 +33,14 @@ st.markdown(f"""
     .main .block-container {{
         position: relative;
         z-index: 1;
+        background: rgba(8, 13, 24, 0.42);
+        border-radius: 16px;
+        padding-top: 1.5rem;
+        padding-bottom: 2rem;
     }}
     section[data-testid="stSidebar"] {{
         background: linear-gradient(180deg, rgba(11, 18, 32, 0.96) 0%, rgba(8, 12, 20, 0.98) 100%);
-        border-right: 1px solid rgba(212, 175, 55, 0.25);
+        border-right: 1px solid rgba(212, 175, 55, 0.28);
     }}
     .stButton>button {{
         background-color: #d4af37;
