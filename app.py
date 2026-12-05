@@ -213,6 +213,8 @@ else:
             pilih_halaman("Monitoring Part Service")
         if st.button("📂 Upload Massal Excel", use_container_width=True):
             pilih_halaman("Upload Massal Excel")
+        if st.button("📜 Arsip & Unduh CSV", use_container_width=True):
+            pilih_halaman("Arsip & Unduh CSV")
 
     with st.sidebar.expander("🛢️⛏️ OLI, TABUNG & GET", expanded=True):
         if st.button("📊 Monitoring Oli, Tabung & GET", use_container_width=True):
@@ -278,7 +280,7 @@ else:
             st.subheader("📊 Grafik Perbandingan OPEN vs DONE")
             st.bar_chart(df_chart, height=340)
 
-        # --- HALAMAN 2: MONITORING PART SERVICE ---
+        # --- HALAMAN 2: MONITORING PART SERVICE (KHUSUS TABEL OPEN EDIT LANGSUNG) ---
         elif menu == "Monitoring Part Service":
             st.title("⚙️ Monitoring Part Service")
             st.caption("Edit langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
@@ -389,14 +391,21 @@ else:
             else:
                 st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
 
+        # --- HALAMAN 3: ARSIP & UNDUH CSV (SUB TERSENDIRI) ---
+        elif menu == "Arsip & Unduh CSV":
+            st.title("📜 Arsip & Unduh CSV")
+            st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format CSV.")
             st.divider()
-            with st.expander("📜 Lihat Semua Arsip & Unduh CSV"):
+            try:
+                all_part_data = sheet_part.get_all_values()
                 if len(all_part_data) > 1:
                     raw_headers = all_part_data[0]
                     df_arsip = pd.DataFrame(all_part_data[1:], columns=raw_headers)
+
                     cols_to_drop = [c for c in df_arsip.columns if c.strip().lower() == "section"]
                     if cols_to_drop:
                         df_arsip = df_arsip.drop(columns=cols_to_drop)
+
                     for col_name in df_arsip.columns:
                         if "tanggal" in col_name.lower():
                             df_arsip[col_name] = df_arsip[col_name].apply(format_tanggal_seragam)
@@ -406,6 +415,8 @@ else:
                         df_arsip = df_arsip[df_arsip.iloc[:, 1].astype(str).str.contains(cari_arsip.strip(), case=False, na=False)]
 
                     st.dataframe(df_arsip, use_container_width=True)
+
+                    st.divider()
                     csv_data = df_arsip.to_csv(index=False, sep=';').encode('utf-8')
                     st.download_button(
                         label="📥 Unduh Laporan (CSV/Excel)",
@@ -415,8 +426,10 @@ else:
                     )
                 else:
                     st.info("Belum ada data tersimpan di Google Sheets.")
+            except Exception as e:
+                st.warning(f"Gagal memuat data: {e}")
 
-        # --- HALAMAN 3: MONITORING OLI, TABUNG & GET ---
+        # --- HALAMAN 4: MONITORING OLI, TABUNG & GET ---
         elif menu == "Monitoring Oli, Tabung & GET":
             st.title("🛢️⛏️ Monitoring Oli, Tabung & GET")
             st.caption("Kelola stok aktual Oli Storage, Tabung, dan Area GET dalam satu tabel langsung.")
@@ -528,7 +541,7 @@ else:
                 except Exception as e:
                     st.error(f"Gagal menyimpan data: {e}")
 
-        # --- HALAMAN 4: UPLOAD MASSAL EXCEL ---
+        # --- HALAMAN 5: UPLOAD MASSAL EXCEL ---
         elif menu == "Upload Massal Excel":
             st.title("📂 Input Massal Data WO (Super Simpel)")
             st.caption("Format tanggal otomatis diseragamkan ke DD-MM-YYYY (contoh: 04-12-2026) dan kolom Section tidak dipakai.")
