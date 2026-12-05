@@ -146,29 +146,47 @@ else:
                         except Exception as e:
                             st.error(f"Gagal menyimpan data: {e}")
 
-       # --- MENU 2: INPUT MASSAL (COPY-PASTE / EXCEL) ---
+      # --- MENU 2: INPUT MASSAL (COPY-PASTE / EXCEL) ---
         elif menu == "📂 Upload Massal Excel":
             st.title("📂 Input Massal Data WO (Super Simpel)")
-            
+            st.caption("Pastikan urutan kolom dari kiri ke kanan di Excel sama persis dengan susunan di bawah sebelum memproses data.")
+
+            st.info(
+                "**Urutan Kolom (A–K):**\n"
+                "1. **Tanggal WO** | 2. **No WO** *(Wajib)* | 3. **Unit** | 4. **Section** | "
+                "5. **PIC Penerima Doc** | 6. **Tanggal SCH** | 7. **No PR** | 8. **PIC Proses PR** | "
+                "9. **Status Supply** | 10. **PIC Penerima Part** | 11. **No GI**\n\n"
+                "*Kolom yang belum ada datanya boleh dikosongkan saja di Excel.*"
+            )
+
+            st.divider()
+
             tab1, tab2 = st.tabs(["📋 Copy-Paste dari Excel (Paling Cepat)", "📁 Upload File Excel (.xlsx / .csv)"])
-            
+
             # TAB 1: COPY PASTE LANGSUNG DARI EXCEL
             with tab1:
-                st.markdown("1. Blok baris data di Excel (tanpa judul kolom), tekan **Ctrl + C**.")
-                st.markdown("2. Klik kotak di bawah, tekan **Ctrl + V**, lalu klik tombol simpan.")
-                
-                paste_data = st.text_area("Tempel (Paste) data dari Excel di sini:", height=200, placeholder="04-12-26\t210000331306\tE52027\t...\tALI\t12-07-26")
-                
+                st.markdown("1. Blok baris data di Excel (**tanpa baris judul kolom**), lalu tekan **Ctrl + C**.")
+                st.markdown("2. Klik kotak di bawah, tekan **Ctrl + V**, lalu periksa tabel pratinjau sebelum menyimpan.")
+
+                st.divider()
+
+                paste_data = st.text_area(
+                    "Tempel (Paste) data dari Excel di sini:",
+                    height=200,
+                    placeholder="04-12-26\t210000331306\tE52027\t\tALI\t12-07-26"
+                )
+
                 if paste_data.strip():
                     import io
                     df_paste = pd.read_csv(io.StringIO(paste_data), sep="\t", header=None, dtype=str).fillna("")
+                    st.divider()
                     st.write("👀 **Pratinjau Data:**")
                     st.dataframe(df_paste.head(10), use_container_width=True)
-                    
+
                     if st.button("🚀 Simpan Data Copy-Paste ke Google Sheets"):
                         existing_data = sheet.get_all_values()
                         existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
-                        
+
                         rows_to_add = []
                         dup = 0
                         for _, row in df_paste.iterrows():
@@ -180,7 +198,7 @@ else:
                                 continue
                             rows_to_add.append(vals)
                             existing_wos.add(vals[1].lower())
-                            
+
                         if rows_to_add:
                             sheet.append_rows(rows_to_add)
                         st.success(f"🎉 Berhasil memasukkan **{len(rows_to_add)}** data WO ke Google Sheets!")
@@ -189,23 +207,26 @@ else:
 
             # TAB 2: UPLOAD FILE EXCEL / CSV OTOMATIS
             with tab2:
+                st.markdown("Unggah file `.xlsx` atau `.csv` yang berisi baris data WO (disarankan menyertakan baris header atau mengikuti urutan kolom A–K).")
+                st.divider()
+
                 uploaded_file = st.file_uploader("Pilih file Excel (.xlsx) atau CSV (.csv)", type=["xlsx", "xls", "csv"])
-                
+
                 if uploaded_file is not None:
                     try:
                         if uploaded_file.name.endswith(('.xlsx', '.xls')):
                             df_upload = pd.read_excel(uploaded_file, dtype=str).fillna("")
                         else:
-                            # Otomatis deteksi pemisah koma (,) atau titik koma (;)
                             df_upload = pd.read_csv(uploaded_file, sep=None, engine="python", dtype=str).fillna("")
-                        
+
+                        st.divider()
                         st.write("👀 **Pratinjau Data (Harus terpisah per kolom):**")
                         st.dataframe(df_upload.head(10), use_container_width=True)
-                        
+
                         if st.button("🚀 Proses & Masukkan ke Google Sheets"):
                             existing_data = sheet.get_all_values()
                             existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
-                            
+
                             rows_to_add = []
                             dup = 0
                             for _, row in df_upload.iterrows():
@@ -217,7 +238,7 @@ else:
                                     continue
                                 rows_to_add.append(vals)
                                 existing_wos.add(vals[1].lower())
-                                
+
                             if rows_to_add:
                                 sheet.append_rows(rows_to_add)
                             st.success(f"🎉 Berhasil mengunggah **{len(rows_to_add)}** data WO baru!")
@@ -225,7 +246,6 @@ else:
                                 st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
                     except Exception as e:
                         st.error(f"Gagal membaca file: {e}")
-
         # --- MENU 3: MONITORING ---
         elif menu == "📜 Monitoring & Arsip Data":
             st.title("📜 Monitoring Arsip WO Warehouse")
