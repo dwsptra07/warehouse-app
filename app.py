@@ -15,15 +15,79 @@ st.set_page_config(
 )
 
 BG_THEME_SVG = (
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23080e1a'/%3E%3Cstop offset='50%25' stop-color='%230d192e'/%3E%3Cstop offset='100%25' stop-color='%23071222'/%3E%3C/linearGradient%3E%3CradialGradient id='goldGlow' cx='76%25' cy='26%25' r='38%25'%3E%3Cstop offset='0%25' stop-color='%23eab308' stop-opacity='0.30'/%3E%3Cstop offset='60%25' stop-color='%23d4af37' stop-opacity='0.09'/%3E%3Cstop offset='100%25' stop-color='%23d4af37' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='seaGlow' cx='24%25' cy='76%25' r='42%25'%3E%3Cstop offset='0%25' stop-color='%2338bdf8' stop-opacity='0.22'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1600' height='900' fill='url(%23sky)'/%3E%3Crect width='1600' height='900' fill='url(%23goldGlow)'/%3E%3Crect width='1600' height='900' fill='url(%23seaGlow)'/%3E%3Cg stroke='%23d4af37' stroke-opacity='0.22' fill='none'%3E%3Ccircle cx='1220' cy='240' r='190' stroke-width='2'/%3E%3Ccircle cx='1220' cy='240' r='152' stroke-width='1.3' stroke-dasharray='8 6'/%3E%3Ccircle cx='1220' cy='240' r='105' stroke-width='1.4'/%3E%3Ccircle cx='1220' cy='240' r='28' stroke-width='1.5'/%3E%3Cline x1='1220' y1='30' x2='1220' y2='450' stroke-width='1.3'/%3E%3Cline x1='1010' y1='240' x2='1430' y2='240' stroke-width='1.3'/%3E%3Cline x1='1072' y1='92' x2='1368' y2='388' stroke-width='1'/%3E%3Cline x1='1368' y1='92' x2='1072' y2='388' stroke-width='1'/%3E%3Cpolygon points='1220,55 1236,240 1220,425 1204,240' fill='%23eab308' fill-opacity='0.16'/%3E%3Cpolygon points='1035,240 1220,224 1405,240 1220,256' fill='%2338bdf8' fill-opacity='0.14'/%3E%3C/g%3E%3Cg stroke='%23eab308' stroke-opacity='0.16' stroke-width='2' fill='none'%3E%3Ccircle cx='330' cy='250' r='115' stroke-dasharray='5 5'/%3E%3Cline x1='330' y1='155' x2='330' y2='345'/%3E%3Cpath d='M285 295 Q330 355 375 295'/%3E%3Ccircle cx='330' cy='150' r='10'/%3E%3C/g%3E%3Cg fill='%23fde68a' fill-opacity='0.36'%3E%3Ccircle cx='160' cy='105' r='2.5'/%3E%3Ccircle cx='460' cy='70' r='2'/%3E%3Ccircle cx='740' cy='135' r='2.5'/%3E%3Ccircle cx='960' cy='85' r='2'/%3E%3Ccircle cx='1490' cy='115' r='2.5'/%3E%3Ccircle cx='240' cy='430' r='2'/%3E%3Ccircle cx='880' cy='410' r='2'/%3E%3C/g%3E%3Cg stroke='%2338bdf8' stroke-opacity='0.24' stroke-width='2.2' fill='none'%3E%3Cpath d='M-40 675 Q 160 638, 360 675 T 760 675 T 1160 675 T 1640 675'/%3E%3Cpath d='M-40 722 Q 200 685, 440 722 T 920 722 T 1400 722 T 1680 722'/%3E%3Cpath d='M-40 770 Q 180 732, 400 770 T 840 770 T 1280 770 T 1660 770'/%3E%3Cpath d='M-40 818 Q 220 782, 480 818 T 1000 818 T 1520 818 T 1700 818'/%3E%3C/g%3E%3C/svg%3E"
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'%3E"
+    "%3Cdefs%3E"
+    "%3ClinearGradient id='sky' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E"
+    "%3Cstop offset='0%25' stop-color='%23050811'/%3E"
+    "%3Cstop offset='48%25' stop-color='%230b1528'/%3E"
+    "%3Cstop offset='100%25' stop-color='%23050d1a'/%3E"
+    "%3C/linearGradient%3E"
+    "%3CradialGradient id='goldGlow' cx='78%25' cy='24%25' r='44%25'%3E"
+    "%3Cstop offset='0%25' stop-color='%23f59e0b' stop-opacity='0.34'/%3E"
+    "%3Cstop offset='55%25' stop-color='%23d4af37' stop-opacity='0.11'/%3E"
+    "%3Cstop offset='100%25' stop-color='%23d4af37' stop-opacity='0'/%3E"
+    "%3C/radialGradient%3E"
+    "%3CradialGradient id='seaGlow' cx='26%25' cy='78%25' r='48%25'%3E"
+    "%3Cstop offset='0%25' stop-color='%230ea5e9' stop-opacity='0.26'/%3E"
+    "%3Cstop offset='100%25' stop-color='%230ea5e9' stop-opacity='0'/%3E"
+    "%3C/radialGradient%3E"
+    "%3Cpattern id='mapGrid' width='80' height='80' patternUnits='userSpaceOnUse'%3E"
+    "%3Cpath d='M 80 0 L 0 0 0 80' fill='none' stroke='%23d4af37' stroke-opacity='0.06' stroke-width='1'/%3E"
+    "%3C/pattern%3E"
+    "%3C/defs%3E"
+    "%3Crect width='1600' height='900' fill='url(%23sky)'/%3E"
+    "%3Crect width='1600' height='900' fill='url(%23mapGrid)'/%3E"
+    "%3Crect width='1600' height='900' fill='url(%23goldGlow)'/%3E"
+    "%3Crect width='1600' height='900' fill='url(%23seaGlow)'/%3E"
+    "%3Cg stroke='%23eab308' stroke-opacity='0.28' fill='none'%3E"
+    "%3Ccircle cx='1240' cy='230' r='215' stroke-width='2.2'/%3E"
+    "%3Ccircle cx='1240' cy='230' r='175' stroke-width='1.4' stroke-dasharray='10 6'/%3E"
+    "%3Ccircle cx='1240' cy='230' r='125' stroke-width='1.5'/%3E"
+    "%3Ccircle cx='1240' cy='230' r='34' stroke-width='1.8'/%3E"
+    "%3Cline x1='1240' y1='5' x2='1240' y2='455' stroke-width='1.4'/%3E"
+    "%3Cline x1='1015' y1='230' x2='1465' y2='230' stroke-width='1.4'/%3E"
+    "%3Cline x1='1081' y1='71' x2='1399' y2='389' stroke-width='1.1'/%3E"
+    "%3Cline x1='1399' y1='71' x2='1081' y2='389' stroke-width='1.1'/%3E"
+    "%3Cpolygon points='1240,18 1258,230 1240,442 1222,230' fill='%23eab308' fill-opacity='0.20'/%3E"
+    "%3Cpolygon points='1028,230 1240,212 1452,230 1240,248' fill='%2338bdf8' fill-opacity='0.18'/%3E"
+    "%3C/g%3E"
+    "%3Cg stroke='%23facc15' stroke-opacity='0.20' stroke-width='2.2' fill='none'%3E"
+    "%3Ccircle cx='340' cy='235' r='118' stroke-dasharray='7 6'/%3E"
+    "%3Ccircle cx='340' cy='205' r='34'/%3E"
+    "%3Ccircle cx='324' cy='201' r='6' fill='%23facc15' fill-opacity='0.22'/%3E"
+    "%3Ccircle cx='356' cy='201' r='6' fill='%23facc15' fill-opacity='0.22'/%3E"
+    "%3Cpath d='M326 222 Q340 214 354 222'/%3E"
+    "%3Cline x1='282' y1='255' x2='398' y2='305' stroke-width='3'/%3E"
+    "%3Cline x1='398' y1='255' x2='282' y2='305' stroke-width='3'/%3E"
+    "%3C/g%3E"
+    "%3Cg fill='%23eab308' fill-opacity='0.12' stroke='%23eab308' stroke-opacity='0.25' stroke-width='1.6'%3E"
+    "%3Cpath d='M670 615 L930 615 L905 660 L695 660 Z'/%3E"
+    "%3Cline x1='800' y1='455' x2='800' y2='615' stroke-width='3'/%3E"
+    "%3Cpath d='M800 472 Q885 510 875 595 L800 595 Z'/%3E"
+    "%3Cpath d='M800 482 Q725 518 732 595 L800 595 Z'/%3E"
+    "%3Cpath d='M800 455 L852 468 L800 482 Z'/%3E"
+    "%3C/g%3E"
+    "%3Cg fill='%23fde68a' fill-opacity='0.42'%3E"
+    "%3Ccircle cx='140' cy='95' r='2.8'/%3E%3Ccircle cx='490' cy='65' r='2.2'/%3E"
+    "%3Ccircle cx='760' cy='125' r='2.8'/%3E%3Ccircle cx='980' cy='75' r='2.2'/%3E"
+    "%3Ccircle cx='1510' cy='110' r='2.8'/%3E%3Ccircle cx='220' cy='420' r='2.2'/%3E"
+    "%3Ccircle cx='610' cy='360' r='2.5'/%3E%3Ccircle cx='920' cy='440' r='2.2'/%3E"
+    "%3C/g%3E"
+    "%3Cg stroke='%2338bdf8' stroke-opacity='0.28' stroke-width='2.4' fill='none'%3E"
+    "%3Cpath d='M-40 665 Q 160 622, 360 665 T 760 665 T 1160 665 T 1640 665'/%3E"
+    "%3Cpath d='M-40 715 Q 200 672, 440 715 T 920 715 T 1400 715 T 1680 715'/%3E"
+    "%3Cpath d='M-40 765 Q 180 722, 400 765 T 840 765 T 1280 765 T 1660 765'/%3E"
+    "%3Cpath d='M-40 815 Q 220 775, 480 815 T 1000 815 T 1520 815 T 1700 815'/%3E"
+    "%3C/g%3E"
+    "%3C/svg%3E"
 )
 
 st.markdown(f"""
     <style>
     .stApp {{
-        background-color: #070b14;
+        background-color: #050811;
         background-image:
-            linear-gradient(180deg, rgba(7, 11, 20, 0.44) 0%, rgba(7, 11, 20, 0.62) 100%),
+            linear-gradient(180deg, rgba(5, 8, 17, 0.36) 0%, rgba(5, 8, 17, 0.56) 100%),
             url("{BG_THEME_SVG}");
         background-size: cover, cover;
         background-position: center center, center center;
@@ -261,9 +325,9 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGNMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
 ]
 
 def get_or_create_stock_ws(ss):
@@ -984,7 +1048,7 @@ def pilih_halaman(nama_halaman):
     st.session_state.active_page = nama_halaman
 
 # --- TAMPILAN LOGIN SIDEBAR ---
-st.sidebar.markdown("# 🏴‍☠️ WAREHOUSE SYSTEM WHS")
+st.sidebar.markdown("# 🏴‍☠️ WHS MONITORING SISTEM")
 st.sidebar.markdown("---")
 
 if not st.session_state.logged_in:
