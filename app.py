@@ -252,33 +252,39 @@ else:
 
                 if st.button("💾 Simpan Perubahan Tabel ke Google Sheets"):
                     try:
+                        batch_updates = []
                         updated_count = 0
-                        with st.spinner("Menyimpan perubahan ke Google Sheets..."):
-                            for _, row_ed in edited_df.iterrows():
-                                target_row = int(row_ed["_sheet_row"])
-                                baris_lama = all_data[target_row - 1]
-                                while len(baris_lama) < 11:
-                                    baris_lama.append("")
 
-                                baris_baru = [
-                                    format_tanggal_seragam(baris_lama[0]),
-                                    baris_lama[1],
-                                    baris_lama[2],
-                                    "",
-                                    baris_lama[4],
-                                    format_tanggal_seragam(baris_lama[5]),
-                                    str(row_ed["No PR"] or "").strip(),
-                                    str(row_ed["PIC Proses PR"] or "").strip(),
-                                    str(row_ed["Status Supply"] or "").strip(),
-                                    str(row_ed["PIC Penerima Part"] or "").strip(),
-                                    str(row_ed["No GI"] or "").strip(),
-                                ]
+                        for _, row_ed in edited_df.iterrows():
+                            target_row = int(row_ed["_sheet_row"])
+                            baris_lama = all_data[target_row - 1]
+                            while len(baris_lama) < 11:
+                                baris_lama.append("")
 
-                                if baris_baru != baris_lama[:11]:
-                                    sheet.update(f"A{target_row}:K{target_row}", [baris_baru])
-                                    updated_count += 1
+                            baris_baru = [
+                                format_tanggal_seragam(baris_lama[0]),
+                                baris_lama[1],
+                                baris_lama[2],
+                                "",
+                                baris_lama[4],
+                                format_tanggal_seragam(baris_lama[5]),
+                                str(row_ed["No PR"] or "").strip(),
+                                str(row_ed["PIC Proses PR"] or "").strip(),
+                                str(row_ed["Status Supply"] or "").strip(),
+                                str(row_ed["PIC Penerima Part"] or "").strip(),
+                                str(row_ed["No GI"] or "").strip(),
+                            ]
 
-                        if updated_count > 0:
+                            if baris_baru != baris_lama[:11]:
+                                batch_updates.append({
+                                    "range": f"A{target_row}:K{target_row}",
+                                    "values": [baris_baru]
+                                })
+                                updated_count += 1
+
+                        if batch_updates:
+                            with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus ke Google Sheets..."):
+                                sheet.batch_update(batch_updates, value_input_option="USER_ENTERED")
                             st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO ke Google Sheets!")
                             st.rerun()
                         else:
@@ -411,47 +417,31 @@ else:
                         st.write("👀 **Pratinjau Data:**")
                         st.dataframe(df_upload.head(15), use_container_width=True)
 
-                    if st.button("💾 Simpan Perubahan Tabel ke Google Sheets"):
-                try:
-                    batch_updates = []
-                    updated_count = 0
+                        if st.button("🚀 Proses & Masukkan ke Google Sheets"):
+                            existing_data = sheet.get_all_values()
+                            existing_wos = {row[1].strip().lower() for row in existing_data[1:] if len(row) > 1}
 
-                    for _, row_ed in edited_df.iterrows():
-                        target_row = int(row_ed["_sheet_row"])
-                        baris_lama = all_data[target_row - 1]
-                        while len(baris_lama) < 11:
-                            baris_lama.append("")
+                            rows_to_add = []
+                            dup = 0
+                            with st.spinner("Sedang melabuhkan data ke Google Sheets..."):
+                                for _, row in df_upload.iterrows():
+                                    vals = [str(v).strip() for v in row.values]
+                                    if len(vals) < 2 or not vals[1]:
+                                        continue
+                                    if vals[1].lower() in existing_wos:
+                                        dup += 1
+                                        continue
+                                    rows_to_add.append(susun_baris_sheet(vals))
+                                    existing_wos.add(vals[1].lower())
 
-                        baris_baru = [
-                            format_tanggal_seragam(baris_lama[0]),
-                            baris_lama[1],
-                            baris_lama[2],
-                            "",
-                            baris_lama[4],
-                            format_tanggal_seragam(baris_lama[5]),
-                            str(row_ed["No PR"] or "").strip(),
-                            str(row_ed["PIC Proses PR"] or "").strip(),
-                            str(row_ed["Status Supply"] or "").strip(),
-                            str(row_ed["PIC Penerima Part"] or "").strip(),
-                            str(row_ed["No GI"] or "").strip(),
-                        ]
+                                if rows_to_add:
+                                    sheet.append_rows(rows_to_add)
 
-                        if baris_baru != baris_lama[:11]:
-                            batch_updates.append({
-                                "range": f"A{target_row}:K{target_row}",
-                                "values": [baris_baru]
-                            })
-                            updated_count += 1
-
-                    if batch_updates:
-                        with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus ke Google Sheets..."):
-                            sheet.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                        st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO ke Google Sheets!")
-                        st.rerun()
-                    else:
-                        st.info("Tidak ada perubahan data yang perlu disimpan.")
-                except Exception as e:
-                    st.error(f"Gagal menyimpan perubahan: {e}")
+                            st.success(f"🎉 Berhasil mengunggah **{len(rows_to_add)}** data WO baru!")
+                            if dup > 0:
+                                st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
+                    except Exception as e:
+                        st.error(f"Gagal membaca file: {e}")
 
         # --- MENU 3: MONITORING & ARSIP DATA ---
         elif menu == "📜 Monitoring & Arsip Data":
