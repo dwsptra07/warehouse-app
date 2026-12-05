@@ -186,17 +186,25 @@ else:
     st.sidebar.markdown("---")
     menu = st.sidebar.radio("🗺️ Menu Navigasi:", [
         "⚓ Dek Utama",
-        "📂 Upload Massal Excel",
-        "📜 Monitoring & Arsip Data"
+        "⚙️ Monitoring Part Service",
+        "🛢️⛏️ Monitoring Oli, Tabung & GET",
+        "📂 Upload Massal Excel"
     ])
 
     if sheet_part is None:
         st.error("❌ Google Sheets belum terhubung. Periksa kembali menu Secrets di Streamlit Cloud!")
     else:
-        # --- MENU 1: DEK UTAMA (GRAFIK + 2 SUB-PEKERJAAN) ---
+        ws_stock = get_or_create_ws(
+            spreadsheet,
+            "Monitoring Oli Tabung & GET",
+            ["Tanggal Update", "Area", "Kode / Nama Item", "Stok Sistem", "Stok Aktual", "Selisih", "PIC", "Status"]
+        )
+
+        # --- MENU 1: DEK UTAMA (HANYA GRAFIK) ---
         if menu == "⚓ Dek Utama":
-            st.title("🏴‍☠️ Dek Utama: Pusat Sub-Pekerjaan & Grafik")
-            st.caption(f"Kru aktif: **{st.session_state.username}** — Pantau progres via grafik lalu pilih sub-pekerjaan untuk update data.")
+            st.title("🏴‍☠️ Dek Utama: Grafik Progres Warehouse")
+            st.caption(f"Kru aktif: **{st.session_state.username}** — Ringkasan visual status pekerjaan.")
+            st.divider()
 
             try:
                 all_part_data = sheet_part.get_all_values()
@@ -204,268 +212,294 @@ else:
                 st.error(f"Gagal membaca data Part Service: {e}")
                 all_part_data = []
 
-            open_part = []
-            done_part_count = 0
-            for idx, r in enumerate(all_part_data[1:], start=2):
+            part_open = 0
+            part_done = 0
+            for r in all_part_data[1:]:
                 bersih_r = [str(x).strip() for x in r]
                 while len(bersih_r) < 11:
                     bersih_r.append("")
                 if bersih_r[1]:
                     if is_row_open(bersih_r):
-                        open_part.append({
-                            "_sheet_row": idx,
-                            "Tanggal WO": format_tanggal_seragam(bersih_r[0]),
-                            "No WO": bersih_r[1],
-                            "Unit": bersih_r[2],
-                            "PIC Penerima Doc": bersih_r[4],
-                            "Tanggal SCH": format_tanggal_seragam(bersih_r[5]),
-                            "No PR": bersih_r[6],
-                            "PIC Proses PR": bersih_r[7],
-                            "Status Supply": bersih_r[8] if bersih_r[8] else "OPEN",
-                            "PIC Penerima Part": bersih_r[9],
-                            "No GI": bersih_r[10],
-                        })
+                        part_open += 1
                     else:
-                        done_part_count += 1
-
-            # Worksheet gabungan Stock Aktual Oli Storage Tabung & Area GET
-            ws_stock = get_or_create_ws(
-                spreadsheet,
-                "Stock Oli & Area GET",
-                ["Tanggal Update", "Area", "Kode / Nama Item", "Stok Sistem", "Stok Aktual", "Selisih", "PIC", "Status"]
-            )
+                        part_done += 1
 
             stock_rows = ws_stock.get_all_values()[1:] if ws_stock else []
-            valid_stock_rows = [r for r in stock_rows if len(r) > 2 and str(r[2]).strip()]
+            valid_stock = [r for r in stock_rows if len(r) > 2 and str(r[2]).strip()]
             stock_open = sum(
-                1 for r in valid_stock_rows
+                1 for r in valid_stock
                 if str(r[7] if len(r) > 7 else "").strip().upper() not in {"DONE", "COMPLETED", "CLOSE", "CLOSED", "SELESAI"}
             )
-            stock_done = max(len(valid_stock_rows) - stock_open, 0)
+            stock_done = max(len(valid_stock) - stock_open, 0)
 
-            # --- BAGIAN GRAFIK RINGKAS ---
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("⚙️ Part Service OPEN", len(open_part))
-            m2.metric("✅ Part Service DONE", done_part_count)
-            m3.metric("🛢️⛏️ Stock Oli & GET OPEN", stock_open)
-            m4.metric("✅ Stock Oli & GET DONE", stock_done)
+            k1, k2, k3, k4 = st.columns(4)
+            k1.metric("⚙️ Part Service OPEN", part_open)
+            k2.metric("✅ Part Service DONE", part_done)
+            k3.metric("🛢️⛏️ Oli, Tabung & GET OPEN", stock_open)
+            k4.metric("✅ Oli, Tabung & GET DONE", stock_done)
+
+            st.divider()
 
             df_chart = pd.DataFrame({
-                "Sub-Pekerjaan": ["Update Part Service", "Stock Aktual Oli & Area GET"],
-                "Belum Selesai (OPEN)": [len(open_part), stock_open],
-                "Selesai (DONE)": [done_part_count, stock_done],
-            }).set_index("Sub-Pekerjaan")
+                "Kategori Monitoring": ["Monitoring Part Service", "Monitoring Oli, Tabung & GET"],
+                "OPEN / Belum Selesai": [part_open, stock_open],
+                "DONE / Selesai": [part_done, stock_done],
+            }).set_index("Kategori Monitoring")
 
-            with st.expander("📊 Tampilkan / Sembunyikan Grafik Progres Sub-Pekerjaan", expanded=True):
-                st.bar_chart(df_chart, height=220)
+            st.subheader("📊 Grafik Perbandingan OPEN vs DONE")
+            st.bar_chart(df_chart, height=340)
 
+        # --- MENU 2: MONITORING PART SERVICE ---
+        elif menu == "⚙️ Monitoring Part Service":
+            st.title("⚙️ Monitoring Part Service")
+            st.caption("Edit langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
             st.divider()
 
-            # --- PEMILIH SUB-PEKERJAAN ---
-            sub_job = st.radio(
-                "🧭 Pilih Sub-Pekerjaan:",
-                [
-                    "⚙️ Update Part Service",
-                    "🛢️⛏️ Stock Aktual Oli Storage Tabung & Area GET"
-                ],
-                horizontal=True
-            )
-            st.divider()
+            try:
+                all_part_data = sheet_part.get_all_values()
+            except Exception as e:
+                st.error(f"Gagal membaca data Google Sheets: {e}")
+                all_part_data = []
 
-            # SUB 1: UPDATE PART SERVICE
-            if sub_job == "⚙️ Update Part Service":
-                st.subheader("⚙️ Update Part Service OPEN")
-                st.caption("Klik langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel, lalu simpan.")
+            open_records = []
+            for idx, r in enumerate(all_part_data[1:], start=2):
+                bersih_r = [str(x).strip() for x in r]
+                while len(bersih_r) < 11:
+                    bersih_r.append("")
+                if bersih_r[1] and is_row_open(bersih_r):
+                    open_records.append({
+                        "_sheet_row": idx,
+                        "Tanggal WO": format_tanggal_seragam(bersih_r[0]),
+                        "No WO": bersih_r[1],
+                        "Unit": bersih_r[2],
+                        "PIC Penerima Doc": bersih_r[4],
+                        "Tanggal SCH": format_tanggal_seragam(bersih_r[5]),
+                        "No PR": bersih_r[6],
+                        "PIC Proses PR": bersih_r[7],
+                        "Status Supply": bersih_r[8] if bersih_r[8] else "OPEN",
+                        "PIC Penerima Part": bersih_r[9],
+                        "No GI": bersih_r[10],
+                    })
 
-                if open_part:
-                    cari_open = st.text_input("🔍 Filter cepat No WO / Unit / PIC:")
-                    df_open = pd.DataFrame(open_part)
+            if open_records:
+                cari_open = st.text_input("🔍 Filter cepat No WO / Unit / PIC:")
+                df_open = pd.DataFrame(open_records)
 
-                    if cari_open.strip():
-                        mask = (
-                            df_open["No WO"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
-                            | df_open["Unit"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
-                            | df_open["PIC Penerima Doc"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
-                        )
-                        df_open = df_open[mask].copy()
-
-                    edited_df = st.data_editor(
-                        df_open,
-                        hide_index=True,
-                        num_rows="fixed",
-                        use_container_width=True,
-                        column_config={
-                            "_sheet_row": None,
-                            "Tanggal WO": st.column_config.TextColumn("Tanggal WO", disabled=True),
-                            "No WO": st.column_config.TextColumn("No WO", disabled=True),
-                            "Unit": st.column_config.TextColumn("Unit", disabled=True),
-                            "PIC Penerima Doc": st.column_config.TextColumn("PIC Penerima Doc", disabled=True),
-                            "Tanggal SCH": st.column_config.TextColumn("Tanggal SCH", disabled=True),
-                            "No PR": st.column_config.TextColumn("No PR"),
-                            "PIC Proses PR": st.column_config.TextColumn("PIC Proses PR"),
-                            "Status Supply": st.column_config.SelectboxColumn(
-                                "Status Supply",
-                                options=["OPEN", "WAITING", "PROCESS", "COMPLETED", "DONE"]
-                            ),
-                            "PIC Penerima Part": st.column_config.TextColumn("PIC Penerima Part"),
-                            "No GI": st.column_config.TextColumn("No GI"),
-                        },
-                        key="editor_open_wo"
+                if cari_open.strip():
+                    mask = (
+                        df_open["No WO"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
+                        | df_open["Unit"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
+                        | df_open["PIC Penerima Doc"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
                     )
+                    df_open = df_open[mask].copy()
 
-                    if st.button("💾 Simpan Perubahan Part Service ke Google Sheets"):
-                        try:
-                            batch_updates = []
-                            updated_count = 0
-
-                            for _, row_ed in edited_df.iterrows():
-                                target_row = int(row_ed["_sheet_row"])
-                                baris_lama = all_part_data[target_row - 1]
-                                while len(baris_lama) < 11:
-                                    baris_lama.append("")
-
-                                baris_baru = [
-                                    format_tanggal_seragam(baris_lama[0]),
-                                    baris_lama[1],
-                                    baris_lama[2],
-                                    "",
-                                    baris_lama[4],
-                                    format_tanggal_seragam(baris_lama[5]),
-                                    str(row_ed["No PR"] or "").strip(),
-                                    str(row_ed["PIC Proses PR"] or "").strip(),
-                                    str(row_ed["Status Supply"] or "").strip(),
-                                    str(row_ed["PIC Penerima Part"] or "").strip(),
-                                    str(row_ed["No GI"] or "").strip(),
-                                ]
-
-                                if baris_baru != baris_lama[:11]:
-                                    batch_updates.append({
-                                        "range": f"A{target_row}:K{target_row}",
-                                        "values": [baris_baru]
-                                    })
-                                    updated_count += 1
-
-                            if batch_updates:
-                                with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
-                                    sheet_part.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                                st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO! Tekan **R** untuk memuat ulang data terbaru.")
-                            else:
-                                st.info("Tidak ada perubahan data yang perlu disimpan.")
-                        except Exception as e:
-                            st.error(f"Gagal menyimpan perubahan: {e}")
-                else:
-                    st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
-
-            # SUB 2: GABUNGAN STOCK AKTUAL OLI STORAGE TABUNG & AREA GET
-            else:
-                st.subheader("🛢️⛏️ Stock Aktual Oli Storage Tabung & Area GET")
-                st.caption("Pilih area (Oli Storage Tabung atau Area GET), isi stok sistem & stok aktual langsung di tabel, lalu simpan.")
-
-                raw_stock = ws_stock.get_all_values() if ws_stock else []
-                stock_records = []
-                for idx, r in enumerate(raw_stock[1:], start=2):
-                    bersih = [str(x).strip() for x in r]
-                    while len(bersih) < 8:
-                        bersih.append("")
-                    if bersih[2]:
-                        stock_records.append({
-                            "_sheet_row": idx,
-                            "Tanggal Update": format_tanggal_seragam(bersih[0]) or datetime.today().strftime("%d-%m-%Y"),
-                            "Area": bersih[1] or "Oli Storage Tabung",
-                            "Kode / Nama Item": bersih[2],
-                            "Stok Sistem": bersih[3],
-                            "Stok Aktual": bersih[4],
-                            "Selisih": bersih[5],
-                            "PIC": bersih[6] or st.session_state.username,
-                            "Status": bersih[7] or "OPEN",
-                        })
-
-                filter_area = st.selectbox(
-                    "Filter Area:",
-                    ["Semua Area", "Oli Storage Tabung", "Area GET"]
-                )
-
-                df_stock = pd.DataFrame(stock_records) if stock_records else pd.DataFrame(columns=[
-                    "_sheet_row", "Tanggal Update", "Area", "Kode / Nama Item",
-                    "Stok Sistem", "Stok Aktual", "Selisih", "PIC", "Status"
-                ])
-
-                if filter_area != "Semua Area" and not df_stock.empty:
-                    df_stock = df_stock[df_stock["Area"] == filter_area].copy()
-
-                edited_stock = st.data_editor(
-                    df_stock,
+                edited_df = st.data_editor(
+                    df_open,
                     hide_index=True,
-                    num_rows="dynamic",
+                    num_rows="fixed",
                     use_container_width=True,
                     column_config={
                         "_sheet_row": None,
-                        "Tanggal Update": st.column_config.TextColumn(
-                            "Tanggal Update",
-                            default=datetime.today().strftime("%d-%m-%Y")
+                        "Tanggal WO": st.column_config.TextColumn("Tanggal WO", disabled=True),
+                        "No WO": st.column_config.TextColumn("No WO", disabled=True),
+                        "Unit": st.column_config.TextColumn("Unit", disabled=True),
+                        "PIC Penerima Doc": st.column_config.TextColumn("PIC Penerima Doc", disabled=True),
+                        "Tanggal SCH": st.column_config.TextColumn("Tanggal SCH", disabled=True),
+                        "No PR": st.column_config.TextColumn("No PR"),
+                        "PIC Proses PR": st.column_config.TextColumn("PIC Proses PR"),
+                        "Status Supply": st.column_config.SelectboxColumn(
+                            "Status Supply",
+                            options=["OPEN", "WAITING", "PROCESS", "COMPLETED", "DONE"]
                         ),
-                        "Area": st.column_config.SelectboxColumn(
-                            "Area",
-                            options=["Oli Storage Tabung", "Area GET"],
-                            default="Oli Storage Tabung" if filter_area == "Semua Area" else filter_area
-                        ),
-                        "Kode / Nama Item": st.column_config.TextColumn("Kode / Nama Item"),
-                        "Stok Sistem": st.column_config.TextColumn("Stok Sistem"),
-                        "Stok Aktual": st.column_config.TextColumn("Stok Aktual"),
-                        "Selisih": st.column_config.TextColumn("Selisih"),
-                        "PIC": st.column_config.TextColumn("PIC", default=st.session_state.username),
-                        "Status": st.column_config.SelectboxColumn(
-                            "Status",
-                            options=["OPEN", "DONE"],
-                            default="OPEN"
-                        ),
+                        "PIC Penerima Part": st.column_config.TextColumn("PIC Penerima Part"),
+                        "No GI": st.column_config.TextColumn("No GI"),
                     },
-                    key="editor_stock_oli_get"
+                    key="editor_open_wo"
                 )
 
-                if st.button("💾 Simpan Stock Aktual Oli & GET ke Google Sheets"):
+                if st.button("💾 Simpan Perubahan Part Service ke Google Sheets"):
                     try:
                         batch_updates = []
-                        new_rows = []
+                        updated_count = 0
 
-                        for _, r_ed in edited_stock.iterrows():
-                            nama_item = str(r_ed.get("Kode / Nama Item") or "").strip()
-                            if not nama_item:
-                                continue
+                        for _, row_ed in edited_df.iterrows():
+                            target_row = int(row_ed["_sheet_row"])
+                            baris_lama = all_part_data[target_row - 1]
+                            while len(baris_lama) < 11:
+                                baris_lama.append("")
 
-                            baris_data = [
-                                format_tanggal_seragam(r_ed.get("Tanggal Update") or datetime.today().strftime("%d-%m-%Y")),
-                                str(r_ed.get("Area") or "Oli Storage Tabung").strip(),
-                                nama_item,
-                                str(r_ed.get("Stok Sistem") or "").strip(),
-                                str(r_ed.get("Stok Aktual") or "").strip(),
-                                str(r_ed.get("Selisih") or "").strip(),
-                                str(r_ed.get("PIC") or st.session_state.username).strip(),
-                                str(r_ed.get("Status") or "OPEN").strip(),
+                            baris_baru = [
+                                format_tanggal_seragam(baris_lama[0]),
+                                baris_lama[1],
+                                baris_lama[2],
+                                "",
+                                baris_lama[4],
+                                format_tanggal_seragam(baris_lama[5]),
+                                str(row_ed["No PR"] or "").strip(),
+                                str(row_ed["PIC Proses PR"] or "").strip(),
+                                str(row_ed["Status Supply"] or "").strip(),
+                                str(row_ed["PIC Penerima Part"] or "").strip(),
+                                str(row_ed["No GI"] or "").strip(),
                             ]
 
-                            s_row = r_ed.get("_sheet_row")
-                            if pd.notna(s_row) and int(s_row) >= 2:
-                                t_row = int(s_row)
-                                lama = raw_stock[t_row - 1] if t_row - 1 < len(raw_stock) else []
-                                if baris_data != lama[:8]:
-                                    batch_updates.append({"range": f"A{t_row}:H{t_row}", "values": [baris_data]})
-                            else:
-                                new_rows.append(baris_data)
+                            if baris_baru != baris_lama[:11]:
+                                batch_updates.append({
+                                    "range": f"A{target_row}:K{target_row}",
+                                    "values": [baris_baru]
+                                })
+                                updated_count += 1
 
                         if batch_updates:
-                            ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                        if new_rows:
-                            ws_stock.append_rows(new_rows, value_input_option="USER_ENTERED")
-
-                        if batch_updates or new_rows:
-                            st.success(f"🎉 Berhasil menyimpan **{len(batch_updates) + len(new_rows)}** baris Stock Oli & Area GET! Tekan **R** untuk memuat ulang.")
+                            with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
+                                sheet_part.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                            st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO! Tekan **R** untuk memuat ulang data terbaru.")
                         else:
-                            st.info("Tidak ada perubahan data stok yang perlu disimpan.")
+                            st.info("Tidak ada perubahan data yang perlu disimpan.")
                     except Exception as e:
-                        st.error(f"Gagal menyimpan data stok: {e}")
+                        st.error(f"Gagal menyimpan perubahan: {e}")
+            else:
+                st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
 
-        # --- MENU 2: INPUT MASSAL (COPY-PASTE / EXCEL) ---
+            st.divider()
+            with st.expander("📜 Lihat Semua Arsip & Unduh CSV"):
+                if len(all_part_data) > 1:
+                    raw_headers = all_part_data[0]
+                    df_arsip = pd.DataFrame(all_part_data[1:], columns=raw_headers)
+                    cols_to_drop = [c for c in df_arsip.columns if c.strip().lower() == "section"]
+                    if cols_to_drop:
+                        df_arsip = df_arsip.drop(columns=cols_to_drop)
+                    for col_name in df_arsip.columns:
+                        if "tanggal" in col_name.lower():
+                            df_arsip[col_name] = df_arsip[col_name].apply(format_tanggal_seragam)
+
+                    cari_arsip = st.text_input("🔍 Cari Nomor WO di Arsip:")
+                    if cari_arsip.strip():
+                        df_arsip = df_arsip[df_arsip.iloc[:, 1].astype(str).str.contains(cari_arsip.strip(), case=False, na=False)]
+
+                    st.dataframe(df_arsip, use_container_width=True)
+                    csv_data = df_arsip.to_csv(index=False, sep=';').encode('utf-8')
+                    st.download_button(
+                        label="📥 Unduh Laporan (CSV/Excel)",
+                        data=csv_data,
+                        file_name="Monitoring_Part_Service_WHS.csv",
+                        mime="text/csv"
+                    )
+                else:
+                    st.info("Belum ada data tersimpan di Google Sheets.")
+
+        # --- MENU 3: MONITORING OLI, TABUNG & GET ---
+        elif menu == "🛢️⛏️ Monitoring Oli, Tabung & GET":
+            st.title("🛢️⛏️ Monitoring Area Oli, Tabung & GET")
+            st.caption("Kelola stok aktual Oli Storage, Tabung, dan Area GET dalam satu tabel langsung.")
+            st.divider()
+
+            raw_stock = ws_stock.get_all_values() if ws_stock else []
+            stock_records = []
+            for idx, r in enumerate(raw_stock[1:], start=2):
+                bersih = [str(x).strip() for x in r]
+                while len(bersih) < 8:
+                    bersih.append("")
+                if bersih[2]:
+                    stock_records.append({
+                        "_sheet_row": idx,
+                        "Tanggal Update": format_tanggal_seragam(bersih[0]) or datetime.today().strftime("%d-%m-%Y"),
+                        "Area": bersih[1] or "Oli Storage",
+                        "Kode / Nama Item": bersih[2],
+                        "Stok Sistem": bersih[3],
+                        "Stok Aktual": bersih[4],
+                        "Selisih": bersih[5],
+                        "PIC": bersih[6] or st.session_state.username,
+                        "Status": bersih[7] or "OPEN",
+                    })
+
+            filter_area = st.selectbox(
+                "Filter Area:",
+                ["Semua Area", "Oli Storage", "Tabung", "Area GET"]
+            )
+
+            df_stock = pd.DataFrame(stock_records) if stock_records else pd.DataFrame(columns=[
+                "_sheet_row", "Tanggal Update", "Area", "Kode / Nama Item",
+                "Stok Sistem", "Stok Aktual", "Selisih", "PIC", "Status"
+            ])
+
+            if filter_area != "Semua Area" and not df_stock.empty:
+                df_stock = df_stock[df_stock["Area"] == filter_area].copy()
+
+            default_area = "Oli Storage" if filter_area == "Semua Area" else filter_area
+
+            edited_stock = st.data_editor(
+                df_stock,
+                hide_index=True,
+                num_rows="dynamic",
+                use_container_width=True,
+                column_config={
+                    "_sheet_row": None,
+                    "Tanggal Update": st.column_config.TextColumn(
+                        "Tanggal Update",
+                        default=datetime.today().strftime("%d-%m-%Y")
+                    ),
+                    "Area": st.column_config.SelectboxColumn(
+                        "Area",
+                        options=["Oli Storage", "Tabung", "Area GET"],
+                        default=default_area
+                    ),
+                    "Kode / Nama Item": st.column_config.TextColumn("Kode / Nama Item"),
+                    "Stok Sistem": st.column_config.TextColumn("Stok Sistem"),
+                    "Stok Aktual": st.column_config.TextColumn("Stok Aktual"),
+                    "Selisih": st.column_config.TextColumn("Selisih"),
+                    "PIC": st.column_config.TextColumn("PIC", default=st.session_state.username),
+                    "Status": st.column_config.SelectboxColumn(
+                        "Status",
+                        options=["OPEN", "DONE"],
+                        default="OPEN"
+                    ),
+                },
+                key="editor_oli_tabung_get"
+            )
+
+            if st.button("💾 Simpan Monitoring Oli, Tabung & GET ke Google Sheets"):
+                try:
+                    batch_updates = []
+                    new_rows = []
+
+                    for _, r_ed in edited_stock.iterrows():
+                        nama_item = str(r_ed.get("Kode / Nama Item") or "").strip()
+                        if not nama_item:
+                            continue
+
+                        baris_data = [
+                            format_tanggal_seragam(r_ed.get("Tanggal Update") or datetime.today().strftime("%d-%m-%Y")),
+                            str(r_ed.get("Area") or "Oli Storage").strip(),
+                            nama_item,
+                            str(r_ed.get("Stok Sistem") or "").strip(),
+                            str(r_ed.get("Stok Aktual") or "").strip(),
+                            str(r_ed.get("Selisih") or "").strip(),
+                            str(r_ed.get("PIC") or st.session_state.username).strip(),
+                            str(r_ed.get("Status") or "OPEN").strip(),
+                        ]
+
+                        s_row = r_ed.get("_sheet_row")
+                        if pd.notna(s_row) and int(s_row) >= 2:
+                            t_row = int(s_row)
+                            lama = raw_stock[t_row - 1] if t_row - 1 < len(raw_stock) else []
+                            if baris_data != lama[:8]:
+                                batch_updates.append({"range": f"A{t_row}:H{t_row}", "values": [baris_data]})
+                        else:
+                            new_rows.append(baris_data)
+
+                    if batch_updates:
+                        ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                    if new_rows:
+                        ws_stock.append_rows(new_rows, value_input_option="USER_ENTERED")
+
+                    if batch_updates or new_rows:
+                        st.success(f"🎉 Berhasil menyimpan **{len(batch_updates) + len(new_rows)}** baris data! Tekan **R** untuk memuat ulang.")
+                    else:
+                        st.info("Tidak ada perubahan data yang perlu disimpan.")
+                except Exception as e:
+                    st.error(f"Gagal menyimpan data: {e}")
+
+        # --- MENU 4: INPUT MASSAL (COPY-PASTE / EXCEL) ---
         elif menu == "📂 Upload Massal Excel":
             st.title("📂 Input Massal Data WO (Super Simpel)")
             st.caption("Format tanggal otomatis diseragamkan ke DD-MM-YYYY (contoh: 04-12-2026) dan kolom Section tidak dipakai.")
@@ -613,40 +647,3 @@ else:
                                 st.warning(f"⚠️ {dup} data dilewati karena No WO sudah ada.")
                     except Exception as e:
                         st.error(f"Gagal membaca file: {e}")
-
-        # --- MENU 3: MONITORING & ARSIP DATA ---
-        elif menu == "📜 Monitoring & Arsip Data":
-            st.title("📜 Monitoring Arsip WO Warehouse")
-            st.divider()
-            try:
-                all_data = sheet_part.get_all_values()
-                if len(all_data) > 1:
-                    raw_headers = all_data[0]
-                    df = pd.DataFrame(all_data[1:], columns=raw_headers)
-
-                    cols_to_drop = [c for c in df.columns if c.strip().lower() == "section"]
-                    if cols_to_drop:
-                        df = df.drop(columns=cols_to_drop)
-
-                    for col_name in df.columns:
-                        if "tanggal" in col_name.lower():
-                            df[col_name] = df[col_name].apply(format_tanggal_seragam)
-
-                    search = st.text_input("🔍 Cari Nomor WO:")
-                    if search:
-                        df = df[df.iloc[:, 1].astype(str).str.contains(search, case=False, na=False)]
-
-                    st.dataframe(df, use_container_width=True)
-
-                    st.divider()
-                    csv_data = df.to_csv(index=False, sep=';').encode('utf-8')
-                    st.download_button(
-                        label="📥 Unduh Laporan (CSV/Excel)",
-                        data=csv_data,
-                        file_name="Monitoring_Part_Service_WHS.csv",
-                        mime="text/csv"
-                    )
-                else:
-                    st.info("Belum ada data tersimpan di Google Sheets.")
-            except Exception as e:
-                st.warning(f"Gagal memuat data: {e}")
