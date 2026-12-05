@@ -16,6 +16,10 @@ st.markdown("""
     .main {
         background-color: #0e1117;
     }
+    section[data-testid="stSidebar"] {
+        background-color: #0b101b;
+        border-right: 1px solid #1f293a;
+    }
     .stButton>button {
         background-color: #d4af37;
         color: #000000;
@@ -26,6 +30,14 @@ st.markdown("""
     .stButton>button:hover {
         background-color: #f1c40f;
         color: #000000;
+    }
+    .sub-menu-label {
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+        color: #94a3b8;
+        font-weight: 700;
+        margin-top: 0.4rem;
+        margin-bottom: 0.2rem;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -152,6 +164,12 @@ if "logged_in" not in st.session_state:
     st.session_state.username = ""
     st.session_state.role = ""
 
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Dek Utama"
+
+def pilih_halaman(nama_halaman):
+    st.session_state.active_page = nama_halaman
+
 # --- TAMPILAN LOGIN SIDEBAR ---
 st.sidebar.markdown("# 🏴‍☠️ WAREHOUSE SYSTEM WHS")
 st.sidebar.markdown("---")
@@ -166,6 +184,7 @@ if not st.session_state.logged_in:
             st.session_state.logged_in = True
             st.session_state.username = input_user
             st.session_state.role = AKUN_KRU[input_user]["role"]
+            st.session_state.active_page = "Dek Utama"
             st.rerun()
         else:
             st.sidebar.error("❌ Password salah!")
@@ -177,19 +196,29 @@ else:
     role_badge = "👑 KAPTEN" if st.session_state.role == "Kapten" else "⚓ TIM WAREHOUSE"
     st.sidebar.success(f"🟢 **{st.session_state.username}**\n\n*{role_badge}*")
 
-    if st.sidebar.button("🚪 Keluar (Logout)"):
+    if st.sidebar.button("🚪 LOGOUT", use_container_width=True):
         st.session_state.logged_in = False
         st.session_state.username = ""
         st.session_state.role = ""
         st.rerun()
 
     st.sidebar.markdown("---")
-    menu = st.sidebar.radio("🗺️ Menu Navigasi:", [
-        "⚓ Dek Utama",
-        "⚙️ Monitoring Part Service",
-        "🛢️⛏️ Monitoring Oli, Tabung & GET",
-        "📂 Upload Massal Excel"
-    ])
+    st.sidebar.markdown('<div class="sub-menu-label">NAVIGASI UTAMA</div>', unsafe_allow_html=True)
+
+    if st.sidebar.button("⚓ Dek Utama (Grafik)", use_container_width=True):
+        pilih_halaman("Dek Utama")
+
+    with st.sidebar.expander("⚙️ PART SERVICE", expanded=True):
+        if st.button("📋 Monitoring Part Service", use_container_width=True):
+            pilih_halaman("Monitoring Part Service")
+        if st.button("📂 Upload Massal Excel", use_container_width=True):
+            pilih_halaman("Upload Massal Excel")
+
+    with st.sidebar.expander("🛢️⛏️ OLI, TABUNG & GET", expanded=True):
+        if st.button("📊 Monitoring Oli, Tabung & GET", use_container_width=True):
+            pilih_halaman("Monitoring Oli, Tabung & GET")
+
+    menu = st.session_state.active_page
 
     if sheet_part is None:
         st.error("❌ Google Sheets belum terhubung. Periksa kembali menu Secrets di Streamlit Cloud!")
@@ -200,8 +229,8 @@ else:
             ["Tanggal Update", "Area", "Kode / Nama Item", "Stok Sistem", "Stok Aktual", "Selisih", "PIC", "Status"]
         )
 
-        # --- MENU 1: DEK UTAMA (HANYA GRAFIK) ---
-        if menu == "⚓ Dek Utama":
+        # --- HALAMAN 1: DEK UTAMA (HANYA GRAFIK) ---
+        if menu == "Dek Utama":
             st.title("🏴‍☠️ Dek Utama: Grafik Progres Warehouse")
             st.caption(f"Kru aktif: **{st.session_state.username}** — Ringkasan visual status pekerjaan.")
             st.divider()
@@ -249,8 +278,8 @@ else:
             st.subheader("📊 Grafik Perbandingan OPEN vs DONE")
             st.bar_chart(df_chart, height=340)
 
-        # --- MENU 2: MONITORING PART SERVICE ---
-        elif menu == "⚙️ Monitoring Part Service":
+        # --- HALAMAN 2: MONITORING PART SERVICE ---
+        elif menu == "Monitoring Part Service":
             st.title("⚙️ Monitoring Part Service")
             st.caption("Edit langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
             st.divider()
@@ -387,9 +416,9 @@ else:
                 else:
                     st.info("Belum ada data tersimpan di Google Sheets.")
 
-        # --- MENU 3: MONITORING OLI, TABUNG & GET ---
-        elif menu == "🛢️⛏️ Monitoring Oli, Tabung & GET":
-            st.title("🛢️⛏️ Monitoring Area Oli, Tabung & GET")
+        # --- HALAMAN 3: MONITORING OLI, TABUNG & GET ---
+        elif menu == "Monitoring Oli, Tabung & GET":
+            st.title("🛢️⛏️ Monitoring Oli, Tabung & GET")
             st.caption("Kelola stok aktual Oli Storage, Tabung, dan Area GET dalam satu tabel langsung.")
             st.divider()
 
@@ -499,8 +528,8 @@ else:
                 except Exception as e:
                     st.error(f"Gagal menyimpan data: {e}")
 
-        # --- MENU 4: INPUT MASSAL (COPY-PASTE / EXCEL) ---
-        elif menu == "📂 Upload Massal Excel":
+        # --- HALAMAN 4: UPLOAD MASSAL EXCEL ---
+        elif menu == "Upload Massal Excel":
             st.title("📂 Input Massal Data WO (Super Simpel)")
             st.caption("Format tanggal otomatis diseragamkan ke DD-MM-YYYY (contoh: 04-12-2026) dan kolom Section tidak dipakai.")
 
