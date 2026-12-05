@@ -76,7 +76,6 @@ def format_tanggal_seragam(val):
     if not teks or teks.lower() in ("nan", "nat", "none", "-"):
         return ""
 
-    # Ganti nama bulan bahasa Indonesia ke angka bulan
     teks_clean = teks.lower()
     for nama_bln, angka_bln in BULAN_ID.items():
         if f" {nama_bln} " in f" {teks_clean} ":
@@ -86,7 +85,6 @@ def format_tanggal_seragam(val):
                 tahun = parts[2]
                 return f"{hari}-{angka_bln}-{tahun}"
 
-    # Coba parsing berbagai format tanggal umum (DD-MM-YY, DD/MM/YY, YYYY-MM-DD, dll.)
     format_coba = [
         "%d-%m-%Y", "%d-%m-%y",
         "%d/%m/%Y", "%d/%m/%y",
@@ -104,33 +102,39 @@ def format_tanggal_seragam(val):
 
 def susun_baris_sheet(vals_tanpa_section):
     """
-    Input tanpa Section:
+    Urutan input tanpa Section:
     [0] Tanggal WO, [1] No WO, [2] Unit, [3] PIC Penerima Doc, [4] Tanggal SCH,
     [5] No PR, [6] PIC Proses PR, [7] Status Supply, [8] PIC Penerima Part, [9] No GI
 
-    Output sesuai kolom Google Sheets (dengan kolom Section dikosongkan):
+    Urutan kolom Google Sheets (kolom Section dikosongkan):
     [Tanggal WO, No WO, Unit, "", PIC Penerima Doc, Tanggal SCH, No PR, PIC Proses PR, Status Supply, PIC Penerima Part, No GI]
     """
     bersih = [str(v).strip() for v in vals_tanpa_section]
     while len(bersih) < 10:
         bersih.append("")
 
-    tgl_wo = format_tanggal_seragam(bersih[0])
-    no_wo = bersih[1]
-    unit = bersih[2]
-    pic_terima_doc = bersih[3]
-    tgl_sch = format_tanggal_seragam(bersih[4])
-    no_pr = bersih[5]
-    pic_proses_pr = bersih[6]
-    status_supply = bersih[7]
-    pic_terima_part = bersih[8]
-    no_gi = bersih[9]
-
     return [
-        tgl_wo, no_wo, unit, "",
-        pic_terima_doc, tgl_sch, no_pr,
-        pic_proses_pr, status_supply, pic_terima_part, no_gi
+        format_tanggal_seragam(bersih[0]),
+        bersih[1],
+        bersih[2],
+        "",
+        bersih[3],
+        format_tanggal_seragam(bersih[4]),
+        bersih[5],
+        bersih[6],
+        bersih[7],
+        bersih[8],
+        bersih[9]
     ]
+
+def is_row_open(row_vals):
+    """
+    Menentukan apakah suatu baris WO masih OPEN / belum DONE.
+    Kolom indeks 8 pada sheet standar adalah STATUS SUPPLY TO USER.
+    """
+    status = str(row_vals[8]).strip().upper() if len(row_vals) > 8 else ""
+    selesai_tags = {"DONE", "COMPLETED", "CLOSE", "CLOSED", "SELESAI"}
+    return status not in selesai_tags
 
 # --- DAFTAR AKUN & HAK AKSES TIM ---
 AKUN_KRU = {
@@ -190,56 +194,115 @@ else:
     if sheet is None:
         st.error("❌ Google Sheets belum terhubung. Periksa kembali menu Secrets di Streamlit Cloud!")
     else:
-        # --- MENU 1: INPUT WO SATUAN ---
+        # --- MENU 1: DEK UTAMA (TABEL OPEN + UPDATE LANJUTAN) ---
         if menu == "⚓ Input WO Satuan":
-            st.title("🏴‍☠️ Dek Utama: Pencatatan Part Service")
-            st.markdown(f"*Ahoy, **{st.session_state.username}**! Catat harta karun Part Service baru di sini.*")
+            st.title("🏴‍☠️ Dek Utama: Pencatatan & Update Part Service OPEN")
+            st.markdown(f"*Ahoy, **{st.session_state.username}**! Pilih WO yang masih **OPEN / belum DONE** untuk melengkapi No PR dan data lanjutan.*")
             st.divider()
 
-            with st.form("entry_form", clear_on_submit=True):
-                col1, col2, col3 = st.columns(3)
+            try:
+                all_data = sheet.get_all_values()
+            except Exception as e:
+                st.error(f"Gagal membaca data Google Sheets: {e}")
+                all_data = []
 
-                with col1:
-                    tgl_wo = st.date_input("Tanggal WO Diterima", value=datetime.today(), format="DD/MM/YYYY")
-                    no_wo = st.text_input("No WO (Wajib Diisi)")
-                    unit = st.selectbox("Unit", ["TL5122", "EX2000", "HD785", "PC1250", "Lainnya"])
+            # Kumpulkan baris yang masih OPEN beserta nomor baris aslinya di sheet (mulai dari baris 2)
+            open_records = []
+            for idx, r in enumerate(all_data[1:], start=2):
+                bersih_r = [str(x).strip() for x in r]
+                while len(bersih_r) < 11:
+                    bersih_r.append("")
+                if bersih_r[1] and is_row_open(bersih_r):
+                    open_records.append({
+                        "sheet_row": idx,
+                        "Tanggal WO": format_tanggal_seragam(bersih_r[0]),
+                        "No WO": bersih_r[1],
+                        "Unit": bersih_r[2],
+                        "PIC Penerima Doc": bersih_r[4],
+                        "Tanggal SCH": format_tanggal_seragam(bersih_r[5]),
+                        "No PR": bersih_r[6],
+                        "PIC Proses PR": bersih_r[7],
+                        "Status Supply": bersih_r[8] if bersih_r[8] else "OPEN",
+                        "PIC Penerima Part": bersih_r[9],
+                        "No GI": bersih_r[10],
+                    })
 
-                with col2:
-                    pic_terima_doc = st.text_input("PIC Penerima Doc. WO", value=st.session_state.username)
-                    tgl_sch = st.date_input("Tanggal SCH Service", value=datetime.today(), format="DD/MM/YYYY")
-                    no_pr = st.text_input("No PR", value="STOCK")
+            st.subheader(f"📋 Daftar WO OPEN / Belum DONE ({len(open_records)} data)")
 
-                with col3:
-                    pic_proses_pr = st.text_input("PIC Proses No PR")
-                    status_supply = st.selectbox("Status Supply to User", ["WAITING", "PROCESS", "COMPLETED"])
-                    pic_terima_part = st.text_input("PIC Penerima Part")
-                    no_gi = st.text_input("No GI")
+            if open_records:
+                cari_open = st.text_input("🔍 Filter cepat No WO / Unit yang masih OPEN:")
+                df_open = pd.DataFrame(open_records)
+                df_tampil = df_open.drop(columns=["sheet_row"])
 
-                submit_button = st.form_submit_button("🚀 Labuhkan Data ke Google Sheets")
+                if cari_open.strip():
+                    mask = (
+                        df_tampil["No WO"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
+                        | df_tampil["Unit"].astype(str).str.contains(cari_open.strip(), case=False, na=False)
+                    )
+                    df_tampil = df_tampil[mask]
 
-                if submit_button:
-                    if not no_wo.strip():
-                        st.warning("⚠️ Nomor WO wajib diisi!")
-                    else:
+                st.dataframe(df_tampil, use_container_width=True)
+
+                st.divider()
+                st.subheader("✏️ Input / Update Lanjutan WO OPEN")
+
+                pilihan_list = df_tampil["No WO"].tolist() if not df_tampil.empty else df_open["No WO"].tolist()
+                selected_wo = st.selectbox("Pilih No WO yang ingin dilengkapi datanya:", pilihan_list)
+
+                rec_map = {item["No WO"]: item for item in open_records}
+                dipilih = rec_map.get(selected_wo, {})
+
+                with st.form("update_open_wo_form"):
+                    col1, col2, col3 = st.columns(3)
+
+                    with col1:
+                        st.text_input("No WO Terpilih", value=dipilih.get("No WO", ""), disabled=True)
+                        st.text_input("Tanggal WO Diterima", value=dipilih.get("Tanggal WO", ""), disabled=True)
+                        st.text_input("Unit", value=dipilih.get("Unit", ""), disabled=True)
+
+                    with col2:
+                        no_pr_baru = st.text_input("No PR", value=dipilih.get("No PR", ""))
+                        pic_proses_baru = st.text_input("PIC Proses No PR", value=dipilih.get("PIC Proses PR", st.session_state.username))
+                        status_opsi = ["OPEN", "WAITING", "PROCESS", "COMPLETED", "DONE"]
+                        status_saat_ini = dipilih.get("Status Supply", "OPEN").upper()
+                        idx_status = status_opsi.index(status_saat_ini) if status_saat_ini in status_opsi else 0
+                        status_baru = st.selectbox("Status Supply to User", status_opsi, index=idx_status)
+
+                    with col3:
+                        pic_terima_part_baru = st.text_input("PIC Penerima Part", value=dipilih.get("PIC Penerima Part", ""))
+                        no_gi_baru = st.text_input("No GI", value=dipilih.get("No GI", ""))
+                        st.text_input("PIC Penerima Doc. WO", value=dipilih.get("PIC Penerima Doc", ""), disabled=True)
+
+                    simpan_update = st.form_submit_button("💾 Simpan Perubahan ke Google Sheets")
+
+                    if simpan_update:
                         try:
-                            existing_data = sheet.get_all_values()
-                            is_duplicate = any(
-                                len(row) > 1 and row[1].strip().lower() == no_wo.strip().lower()
-                                for row in existing_data[1:]
-                            )
+                            target_row = dipilih["sheet_row"]
+                            # Pertahankan kolom A-F (indeks 0-5) dan update kolom G-K (kolom 7-11 di sheet)
+                            baris_lama = all_data[target_row - 1]
+                            while len(baris_lama) < 11:
+                                baris_lama.append("")
 
-                            if is_duplicate:
-                                st.error(f"❌ Gagal! Nomor WO **{no_wo}** sudah tercatat sebelumnya.")
-                            else:
-                                row_data = susun_baris_sheet([
-                                    tgl_wo, no_wo.strip(), unit,
-                                    pic_terima_doc, tgl_sch, no_pr,
-                                    pic_proses_pr, status_supply, pic_terima_part, no_gi
-                                ])
-                                sheet.append_row(row_data)
-                                st.success(f"🎉 Data No WO **{no_wo}** berhasil disimpan ke Google Sheets!")
+                            baris_baru = [
+                                format_tanggal_seragam(baris_lama[0]),
+                                baris_lama[1],
+                                baris_lama[2],
+                                "",
+                                baris_lama[4],
+                                format_tanggal_seragam(baris_lama[5]),
+                                no_pr_baru.strip(),
+                                pic_proses_baru.strip(),
+                                status_baru.strip(),
+                                pic_terima_part_baru.strip(),
+                                no_gi_baru.strip()
+                            ]
+                            sheet.update(f"A{target_row}:K{target_row}", [baris_baru])
+                            st.success(f"🎉 Data No WO **{selected_wo}** berhasil di-update ke Google Sheets!")
+                            st.rerun()
                         except Exception as e:
-                            st.error(f"Gagal menyimpan data: {e}")
+                            st.error(f"Gagal meng-update data: {e}")
+            else:
+                st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
 
         # --- MENU 2: INPUT MASSAL (COPY-PASTE / EXCEL) ---
         elif menu == "📂 Upload Massal Excel":
@@ -264,7 +327,6 @@ else:
                 "PIC Proses PR", "Status Supply", "PIC Penerima Part", "No GI"
             ]
 
-            # TAB 1: COPY PASTE LANGSUNG DARI EXCEL
             with tab1:
                 st.markdown("1. Blok baris data di Excel (**tanpa baris judul kolom**), lalu tekan **Ctrl + C**.")
                 st.markdown("2. Klik kotak di bawah, tekan **Ctrl + V**, lalu cross-check tabel pratinjau sebelum menyimpan.")
@@ -283,7 +345,6 @@ else:
                     max_cols = max((len(r) for r in parsed_rows), default=0)
                     normalized_rows = [r + [""] * (max_cols - len(r)) for r in parsed_rows]
 
-                    # Rapikan tiap baris agar tanggal seragam dan jumlah kolom jelas
                     display_rows = []
                     for r in normalized_rows:
                         r_copy = list(r)
@@ -334,7 +395,6 @@ else:
                         except Exception as e:
                             st.error(f"Gagal menyimpan data: {e}")
 
-            # TAB 2: UPLOAD FILE EXCEL / CSV OTOMATIS
             with tab2:
                 st.markdown("Unggah file `.xlsx` atau `.csv` yang berisi baris data WO (tanpa kolom Section).")
 
@@ -358,7 +418,6 @@ else:
                         else:
                             df_upload = pd.read_csv(uploaded_file, sep=None, engine="python", dtype=str).fillna("")
 
-                        # Seragamkan kolom tanggal pada pratinjau upload
                         if len(df_upload.columns) >= 1:
                             df_upload.iloc[:, 0] = df_upload.iloc[:, 0].apply(format_tanggal_seragam)
                         if len(df_upload.columns) >= 5:
@@ -404,12 +463,10 @@ else:
                     raw_headers = all_data[0]
                     df = pd.DataFrame(all_data[1:], columns=raw_headers)
 
-                    # Buang kolom SECTION dari tampilan monitoring
                     cols_to_drop = [c for c in df.columns if c.strip().lower() == "section"]
                     if cols_to_drop:
                         df = df.drop(columns=cols_to_drop)
 
-                    # Seragamkan tampilan tanggal pada kolom tanggal di monitoring
                     for col_name in df.columns:
                         if "tanggal" in col_name.lower():
                             df[col_name] = df[col_name].apply(format_tanggal_seragam)
