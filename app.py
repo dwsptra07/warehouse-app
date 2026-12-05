@@ -242,9 +242,9 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
 ]
 
 def get_or_create_stock_ws(ss):
@@ -518,20 +518,20 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
         except Exception as e:
             st.error(f"Gagal menyimpan data: {e}")
 
-# --- HELPER RENDER LAPORAN WA TERPISAH (STOCK VS CONSIGNMENT) ---
-def render_laporan_wa(ws_stock, mode_consignment=False):
+# --- HELPER RENDER LAPORAN TERPISAH (STOCK VS CONSIGNMENT) ---
+def render_laporan_stok(ws_stock, mode_consignment=False):
     if mode_consignment:
-        st.title("🟡 Kirim Laporan WA — CONSIGNMENT")
+        st.title("🟡 Laporan — CONSIGNMENT")
         st.caption("Warna pembeda: Kuning Emas (Consignment Oli & Grease) & Oranye (Consignment GET & Komponen). Klik Salin Gambar / Unduh PNG HD / Salin Teks.")
         sub_options = ["Semua Consignment"] + CONS_SUB_AREAS
         ref_header = "CONS"
-        key_prefix = "wa_cons"
+        key_prefix = "lap_cons"
     else:
-        st.title("📦 Kirim Laporan WA — STOCK (SAP)")
+        st.title("📦 Laporan — STOCK (SAP)")
         st.caption("Warna pembeda: Biru (Oli & Storage), Hijau (Tabung Gas), Ungu (Area GET). Klik Salin Gambar / Unduh PNG HD / Salin Teks.")
         sub_options = ["Semua Stock (SAP)"] + STOCK_SUB_AREAS
         ref_header = "SAP"
-        key_prefix = "wa_stock"
+        key_prefix = "lap_stock"
 
     st.divider()
 
@@ -580,8 +580,8 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         else datetime.today().strftime("%d-%m-%Y")
     )
 
-    judul_teks = f"UPDATE {'CONSIGNMENT' if mode_consignment else 'STOCK AKTUAL'} — {filter_sub.upper()}"
-    wa_lines = [
+    judul_teks = f"LAPORAN {'CONSIGNMENT' if mode_consignment else 'STOCK AKTUAL'} — {filter_sub.upper()}"
+    copy_lines = [
         f"*{judul_teks}*",
         f"Tanggal: {tgl_laporan} | Terinput: {total_diinput}/{total_baris} item",
         "----------------------------------------"
@@ -616,7 +616,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         if is_all_mode and sub_v != last_sub_area:
             last_sub_area = sub_v
             sub_count = int((df_rekap["Sub Area"] == sub_v).sum())
-            wa_lines.append(f"\n*{theme['icon']} {sub_v.upper()} ({sub_count} item)*")
+            copy_lines.append(f"\n*{theme['icon']} {sub_v.upper()} ({sub_count} item)*")
             rows_html.append(
                 f"<tr class='group-row'>"
                 f"<td colspan='9' style='background:{theme['group_bg']}; color:{theme['group_fg']}; "
@@ -628,7 +628,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         fis_tampil = fis_v if fis_v != "" else "-"
         dev_tampil = f" | Dev: {dev_v}" if dev_v != "" else ""
         ket_tampil = f" ({ket_v})" if ket_v != "" else ""
-        wa_lines.append(
+        copy_lines.append(
             f"- {mat_v} | {desc_v} -> Fisik: *{fis_tampil}* {bun_v} ({ref_header}: {ref_v}{dev_tampil}){ket_tampil}"
         )
 
@@ -654,8 +654,8 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             f"<td>" + "</td><td>".join(cells) + "</td></tr>"
         )
 
-    wa_plain_text = "\n".join(wa_lines)
-    wa_text_json = json.dumps(wa_plain_text)
+    copy_plain_text = "\n".join(copy_lines)
+    copy_text_json = json.dumps(copy_plain_text)
     judul_kartu_json = json.dumps(judul_teks)
     tgl_kartu_json = json.dumps(tgl_laporan)
     file_png_json = json.dumps(f"Laporan_{'Consignment' if mode_consignment else 'Stock'}_{filter_sub}_{tgl_laporan}.png".replace(" ", "_"))
@@ -689,7 +689,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             flex-wrap: wrap;
             align-items: center;
         }}
-        .btn-wa {{
+        .btn-img {{
             background: linear-gradient(135deg, #25d366 0%, #16a34a 100%);
             color: #ffffff;
             border: none;
@@ -699,7 +699,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             font-size: 0.9rem;
             cursor: pointer;
         }}
-        .btn-wa:hover {{
+        .btn-img:hover {{
             filter: brightness(1.08);
         }}
         .btn-dl {{
@@ -733,11 +733,11 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             font-weight: 700;
             color: #facc15;
         }}
-        .wa-scroll-outer {{
+        .lap-scroll-outer {{
             width: 100%;
             overflow-x: auto;
         }}
-        .wa-card {{
+        .lap-card {{
             min-width: 1160px;
             background: linear-gradient(180deg, #111827 0%, #0b1120 100%);
             border: 2px solid {accent_color};
@@ -745,7 +745,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             padding: 20px 22px;
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
         }}
-        .wa-header {{
+        .lap-header {{
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -754,14 +754,14 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             margin-bottom: 12px;
             gap: 10px;
         }}
-        .wa-title {{
+        .lap-title {{
             font-size: 1.25rem;
             font-weight: 800;
             color: #f8fafc;
             margin: 0;
             letter-spacing: 0.2px;
         }}
-        .wa-date {{
+        .lap-date {{
             background-color: #1e293b;
             color: {accent_color};
             border: 1px solid {accent_color};
@@ -771,13 +771,13 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             font-weight: 800;
             white-space: nowrap;
         }}
-        .wa-stats {{
+        .lap-stats {{
             display: flex;
             gap: 10px;
             margin-bottom: 14px;
             flex-wrap: wrap;
         }}
-        .wa-pill {{
+        .lap-pill {{
             background-color: #1e293b;
             border: 1px solid #475569;
             border-radius: 8px;
@@ -785,16 +785,16 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             font-size: 0.9rem;
             color: #f1f5f9;
         }}
-        .wa-pill strong {{
+        .lap-pill strong {{
             color: {accent_color};
         }}
-        table.wa-table {{
+        table.lap-table {{
             width: 100%;
             border-collapse: collapse;
             font-size: 0.9rem;
             color: #f8fafc;
         }}
-        table.wa-table th {{
+        table.lap-table th {{
             background-color: #1e293b;
             color: #ffffff;
             font-weight: 800;
@@ -804,7 +804,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             white-space: nowrap;
             font-size: 0.9rem;
         }}
-        table.wa-table td {{
+        table.lap-table td {{
             padding: 8px 11px;
             border: 1px solid #334155;
             vertical-align: middle;
@@ -817,24 +817,24 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
     </head>
     <body>
         <div class="action-bar">
-            <button class="btn-wa" onclick="salinGambarWA()">📸 Salin Gambar ke Clipboard (Paste di WA)</button>
+            <button class="btn-img" onclick="salinGambarLaporan()">📸 Salin Gambar ke Clipboard</button>
             <button class="btn-dl" onclick="unduhGambarHD()">⬇️ Simpan Gambar PNG HD</button>
-            <button class="btn-txt" onclick="salinTeksWA()">📋 Salin Teks WA</button>
-            <span id="waStatus" class="status-msg"></span>
+            <button class="btn-txt" onclick="salinTeksLaporan()">📋 Salin Teks Laporan</button>
+            <span id="lapStatus" class="status-msg"></span>
         </div>
 
-        <div class="wa-scroll-outer">
-            <div id="laporanCard" class="wa-card">
-                <div class="wa-header">
-                    <p id="cardTitleText" class="wa-title"></p>
-                    <span id="cardDateText" class="wa-date"></span>
+        <div class="lap-scroll-outer">
+            <div id="laporanCard" class="lap-card">
+                <div class="lap-header">
+                    <p id="cardTitleText" class="lap-title"></p>
+                    <span id="cardDateText" class="lap-date"></span>
                 </div>
-                <div class="wa-stats">
-                    <div class="wa-pill">Kategori: <strong>{"CONSIGNMENT (CONS)" if mode_consignment else "STOCK (SAP)"}</strong></div>
-                    <div class="wa-pill">Total Item: <strong>{total_baris}</strong></div>
-                    <div class="wa-pill">Sudah Diinput Fisik: <strong>{total_diinput} / {total_baris}</strong></div>
+                <div class="lap-stats">
+                    <div class="lap-pill">Kategori: <strong>{"CONSIGNMENT (CONS)" if mode_consignment else "STOCK (SAP)"}</strong></div>
+                    <div class="lap-pill">Total Item: <strong>{total_baris}</strong></div>
+                    <div class="lap-pill">Sudah Diinput Fisik: <strong>{total_diinput} / {total_baris}</strong></div>
                 </div>
-                <table class="wa-table">
+                <table class="lap-table">
                     <thead>
                         <tr>
                             <th>Tanggal</th>
@@ -856,7 +856,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
         </div>
 
         <script>
-            const WA_TEXT = {wa_text_json};
+            const LAP_TEXT = {copy_text_json};
             const CARD_TITLE = {judul_kartu_json};
             const CARD_DATE = "📅 " + {tgl_kartu_json};
             const FILE_PNG_NAME = {file_png_json};
@@ -865,7 +865,7 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
             document.getElementById("cardDateText").textContent = CARD_DATE;
 
             function setStatus(msg) {{
-                document.getElementById("waStatus").textContent = msg;
+                document.getElementById("lapStatus").textContent = msg;
             }}
 
             async function buatCanvasHD() {{
@@ -881,26 +881,26 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
                 }});
             }}
 
-            async function salinGambarWA() {{
+            async function salinGambarLaporan() {{
                 setStatus("⏳ Menyiapkan gambar HD...");
                 try {{
                     const canvas = await buatCanvasHD();
                     canvas.toBlob(async function(blob) {{
                         if (!blob) {{
-                            setStatus("⚠️ Gagal membuat gambar, klik Simpan Gambar PNG HD atau Salin Teks WA.");
+                            setStatus("⚠️ Gagal membuat gambar, klik Simpan Gambar PNG HD atau Salin Teks Laporan.");
                             return;
                         }}
                         try {{
                             await navigator.clipboard.write([
                                 new ClipboardItem({{ "image/png": blob }})
                             ]);
-                            setStatus("✅ Gambar HD tersalin! Buka WA lalu tekan Ctrl + V.");
+                            setStatus("✅ Gambar HD tersalin! Tinggal tekan Ctrl + V untuk paste.");
                         }} catch (err) {{
                             setStatus("⚠️ Clipboard gambar diblokir browser, klik Simpan Gambar PNG HD.");
                         }}
                     }}, "image/png");
                 }} catch (e) {{
-                    setStatus("⚠️ Gagal render gambar, klik Simpan Gambar PNG HD atau Salin Teks WA.");
+                    setStatus("⚠️ Gagal render gambar, klik Simpan Gambar PNG HD atau Salin Teks Laporan.");
                 }}
             }}
 
@@ -912,24 +912,24 @@ def render_laporan_wa(ws_stock, mode_consignment=False):
                     link.download = FILE_PNG_NAME;
                     link.href = canvas.toDataURL("image/png");
                     link.click();
-                    setStatus("✅ PNG HD terunduh! Kirim ke WA supaya hasil paling tajam.");
+                    setStatus("✅ PNG HD terunduh!");
                 }} catch (e) {{
                     setStatus("⚠️ Gagal mengunduh PNG.");
                 }}
             }}
 
-            async function salinTeksWA() {{
+            async function salinTeksLaporan() {{
                 try {{
-                    await navigator.clipboard.writeText(WA_TEXT);
-                    setStatus("✅ Teks laporan tersalin! Buka WA lalu tekan Ctrl + V.");
+                    await navigator.clipboard.writeText(LAP_TEXT);
+                    setStatus("✅ Teks laporan tersalin! Tinggal tekan Ctrl + V untuk paste.");
                 }} catch (err) {{
                     const ta = document.createElement("textarea");
-                    ta.value = WA_TEXT;
+                    ta.value = LAP_TEXT;
                     document.body.appendChild(ta);
                     ta.select();
                     document.execCommand("copy");
                     document.body.removeChild(ta);
-                    setStatus("✅ Teks laporan tersalin! Buka WA lalu tekan Ctrl + V.");
+                    setStatus("✅ Teks laporan tersalin! Tinggal tekan Ctrl + V untuk paste.");
                 }}
             }}
         </script>
@@ -1008,23 +1008,21 @@ else:
         if st.button("📜 Arsip & Unduh CSV", use_container_width=True):
             pilih_halaman("Arsip & Unduh CSV")
 
-    with st.sidebar.expander("📦 STOCK (SAP)", expanded=True):
+    with st.sidebar.expander("🏗️ OPEN STORAGE", expanded=True):
         if st.button("🛢️ Oli & Storage", use_container_width=True):
             pilih_halaman("Oli & Storage")
         if st.button("🧪 Tabung Gas", use_container_width=True):
             pilih_halaman("Tabung Gas")
         if st.button("⛏️ Area GET", use_container_width=True):
             pilih_halaman("Area GET")
-        if st.button("📸 Laporan WA — STOCK", use_container_width=True):
-            pilih_halaman("Laporan WA Stock")
-
-    with st.sidebar.expander("🟡 CONSIGNMENT (CONS)", expanded=True):
-        if st.button("🛢️ Consignment Oli & Grease", use_container_width=True):
+        if st.button("📸 Laporan — STOCK", use_container_width=True):
+            pilih_halaman("Laporan Stock")
+        if st.button("🟡 Consignment Oli & Grease", use_container_width=True):
             pilih_halaman("Consignment Oli & Grease")
-        if st.button("⛏️ Consignment GET & Komponen", use_container_width=True):
+        if st.button("🟠 Consignment GET & Komponen", use_container_width=True):
             pilih_halaman("Consignment GET & Komponen")
-        if st.button("📸 Laporan WA — CONSIGNMENT", use_container_width=True):
-            pilih_halaman("Laporan WA Consignment")
+        if st.button("📸 Laporan — CONSIGNMENT", use_container_width=True):
+            pilih_halaman("Laporan Consignment")
 
     menu = st.session_state.active_page
 
@@ -1065,13 +1063,13 @@ else:
             k1, k2, k3, k4 = st.columns(4)
             k1.metric("⚙️ Part Service OPEN", part_open)
             k2.metric("✅ Part Service DONE", part_done)
-            k3.metric("🛢️⛏️ Stok Belum Diinput", stock_belum)
-            k4.metric("✅ Stok Sudah Diinput", stock_terisi)
+            k3.metric("🏗️ Open Storage Belum Input", stock_belum)
+            k4.metric("✅ Open Storage Sudah Input", stock_terisi)
 
             st.divider()
 
             df_chart = pd.DataFrame({
-                "Kategori Monitoring": ["Monitoring Part Service", "Update Stok Oli, Tabung & GET"],
+                "Kategori Monitoring": ["Monitoring Part Service", "Update Open Storage"],
                 "Belum Selesai / Belum Input": [part_open, stock_belum],
                 "Selesai / Sudah Input": [part_done, stock_terisi],
             }).set_index("Kategori Monitoring")
@@ -1228,7 +1226,7 @@ else:
             except Exception as e:
                 st.warning(f"Gagal memuat data: {e}")
 
-        # --- SUB-HALAMAN STOCK (SAP) ---
+        # --- SUB-HALAMAN OPEN STORAGE ---
         elif menu == "Oli & Storage":
             render_sub_stok(
                 ws_stock,
@@ -1256,10 +1254,9 @@ else:
                 is_consignment=False
             )
 
-        elif menu == "Laporan WA Stock":
-            render_laporan_wa(ws_stock, mode_consignment=False)
+        elif menu == "Laporan Stock":
+            render_laporan_stok(ws_stock, mode_consignment=False)
 
-        # --- SUB-HALAMAN CONSIGNMENT (CONS) ---
         elif menu == "Consignment Oli & Grease":
             render_sub_stok(
                 ws_stock,
@@ -1273,13 +1270,13 @@ else:
             render_sub_stok(
                 ws_stock,
                 "Consignment GET & Komponen",
-                "🟡 Update Stock Aktual: Consignment GET & Komponen",
+                "🟠 Update Stock Aktual: Consignment GET & Komponen",
                 "Khusus Consignment GET & Komponen (BP, KJD, DUMA) — dibandingkan dengan kolom CONS.",
                 is_consignment=True
             )
 
-        elif menu == "Laporan WA Consignment":
-            render_laporan_wa(ws_stock, mode_consignment=True)
+        elif menu == "Laporan Consignment":
+            render_laporan_stok(ws_stock, mode_consignment=True)
 
         # --- HALAMAN 5: UPLOAD MASSAL EXCEL ---
         elif menu == "Upload Massal Excel":
