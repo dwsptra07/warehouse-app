@@ -66,16 +66,89 @@ def init_spreadsheet():
 
 spreadsheet = init_spreadsheet()
 
-def get_or_create_ws(ss, title, headers=None):
+STOCK_HEADERS = [
+    "Tanggal Update", "Area", "Material", "Material Description",
+    "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
+]
+
+# Daftar item awal Oli Storage, Tabung, dan Area GET (teman-teman tinggal isi Fisik / jumlahnya)
+DEFAULT_STOCK_ITEMS = [
+    # Oli & Storage
+    ("Oli Storage", "1400000133", "SUPER COOLANT, KOMATSU SYCG-AF-NACDM", "800", "L", ""),
+    ("Oli Storage", "1400000014", "GREASE EP2 GADUS S2 V220_2 (DRUM)", "2160", "KG", ""),
+    ("Oli Storage", "1400000290", "GREASE GADUS S2 MOLY V460D_2 (DRUM)", "1080", "KG", ""),
+    ("Oli Storage", "437-8211", "COOLANT CAT ELC DRUM @200 LITER", "0", "L", ""),
+    ("Oli Storage", "365-8397", "COOLANT CAT DRUM @200 LITER", "200", "L", ""),
+    ("Oli Storage", "1400000164", "GREASE EP2 GADUS S2 V220_2 (BIN)", "0", "KG", ""),
+    ("Oli Storage", "1400000289", "GREASE GADUS S2 MOLY V460D_2 (BIN)", "1620", "KG", ""),
+    ("Oli Storage", "3658396:AA", "COOLANT CAT (PAIL)", "0", "L", ""),
+    ("Oli Storage", "1400000085", "OLI SHELL CORENA S4 R46", "120", "L", ""),
+    ("Oli Storage", "1400000269", "OLI TRANSLIK HD 50 MIN 50 (IBC)", "641", "L", ""),
+    ("Oli Storage", "1400000248", "BLUE CLEANER RR DEGREASER", "0", "L", ""),
+    ("Oli Storage", "1400000171", "DUSTBLOCK 901 @1.000 LITER", "1000", "L", ""),
+    ("Oli Storage", "IBC-KOSONG", "IBC KOSONG", "", "PC", ""),
+    ("Oli Storage", "BIN-220", "GREASE BIN KOSONG 220", "", "PC", ""),
+    ("Oli Storage", "BIN-460", "GREASE BIN KOSONG 460", "", "PC", ""),
+    # Tabung
+    ("Tabung", "1200000021", "ACETYLENE", "10", "TBG", ""),
+    ("Tabung", "1200000259", "OKSIGEN", "16", "TBG", ""),
+    ("Tabung", "1200000468", "NITROGEN", "5", "TBG", ""),
+    ("Tabung", "1200002131", "KARBONDIOKSIDA (CO2)", "3", "TBG", ""),
+    ("Tabung", "TBG-KOSONG-ACE", "TABUNG KOSONG - ACETYLENE", "8", "TBG", ""),
+    ("Tabung", "TBG-KOSONG-OKS", "TABUNG KOSONG - OKSIGEN", "12", "TBG", ""),
+    ("Tabung", "TBG-KOSONG-NIT", "TABUNG KOSONG - NITROGEN", "3", "TBG", ""),
+    ("Tabung", "TBG-KOSONG-CO2", "TABUNG KOSONG - KARBONDIOKSIDA (CO2)", "0", "TBG", ""),
+    # Area GET
+    ("Area GET", "235-785-1310", "POINT RIPPER GD825 (ITC 235-785-1260)", "0", "PC", ""),
+    ("Area GET", "775-78-A1220", "POINT RIPPER D155 (ITC 175-78-31230)", "0", "PC", ""),
+    ("Area GET", "175-78-31230", "POINT RIPPER D155 (ITC 775-78-A1220)", "0", "PC", ""),
+    ("Area GET", "P200T", "TOOTH BUCKET PC2000 (K PRIME)", "0", "PC", ""),
+    ("Area GET", "P200P", "PIN TOOTH PC2000 (K PRIME)", "0", "PC", ""),
+    ("Area GET", "P050T", "TOOTH BUCKET PC500 (K PRIME)", "25", "PC", ""),
+    ("Area GET", "P050P", "PIN TOOTH BUCKET KPRIME PC500", "25", "PC", ""),
+    ("Area GET", "P120P", "PIN TOOTH BUCKET KPRIME PC1250", "0", "PC", ""),
+    ("Area GET", "P120T", "TIGER TOOTH PC1250 KPRIME", "0", "PC", ""),
+    ("Area GET", "208-30-00140", "RECOIL SPRING ASSY PC400-8", "2", "PC", ""),
+    ("Area GET", "20Y-30-00660", "RECOIL SPRING ASSY PC200", "2", "PC", ""),
+    ("Area GET", "234-70-12710", "CUTTING EDGE 705", "0", "PC", ""),
+    ("Area GET", "KOM-1507021356", "END BIT LH D85", "0", "PC", ""),
+    ("Area GET", "14X-30-00531", "RECOIL SPRING ASSY D85", "1", "PC", ""),
+    ("Area GET", "627-1304", "PUMP-GP", "1", "PC", ""),
+    ("Area GET", "591-0774", "MOTOR SWING", "1", "PC", ""),
+    ("Area GET", "607-5657", "SWING FRONT WITHOUT MOTOR", "0", "PC", ""),
+    ("Area GET", "587-4966", "MOTOR-GP", "1", "PC", ""),
+    ("Area GET", "1500002069", "TRANSMISSION S/N KYD 777E", "0", "PC", ""),
+    ("Area GET", "227-6099", "SWING CIRCLE E395", "0", "PC", ""),
+    ("Area GET", "1500002640", "CYLINDER BOOM CAT395 (564-4924)", "1", "PC", ""),
+]
+
+def get_or_create_stock_ws(ss):
     if ss is None:
         return None
+    today_str = datetime.today().strftime("%d-%m-%Y")
     try:
-        return ss.worksheet(title)
+        ws = ss.worksheet("Monitoring Oli Tabung & GET")
     except gspread.WorksheetNotFound:
-        ws = ss.add_worksheet(title=title, rows=500, cols=15)
-        if headers:
-            ws.append_row(headers)
-        return ws
+        ws = ss.add_worksheet(title="Monitoring Oli Tabung & GET", rows=300, cols=15)
+        ws.append_row(STOCK_HEADERS)
+
+    existing = ws.get_all_values()
+    if not existing:
+        ws.append_row(STOCK_HEADERS)
+        existing = [STOCK_HEADERS]
+
+    # Jika belum ada baris data item, isi otomatis daftar item bawaan
+    if len(existing) == 1:
+        seed_rows = [
+            [
+                today_str, area, mat, desc,
+                "", ref_val, "", bun, ket, "", "OPEN"
+            ]
+            for area, mat, desc, ref_val, bun, ket in DEFAULT_STOCK_ITEMS
+        ]
+        if seed_rows:
+            ws.append_rows(seed_rows, value_input_option="USER_ENTERED")
+    return ws
 
 sheet_part = spreadsheet.get_worksheet(0) if spreadsheet is not None else None
 
@@ -142,18 +215,6 @@ def hitung_deviasi(fisik_val, ref_val):
         diff = f_num - r_num
         return int(diff) if isinstance(diff, float) and diff.is_integer() else diff
     return ""
-
-def deteksi_area_otomatis(desc, bun, ket, default_area="Oli Storage"):
-    gabungan = f"{desc} {bun} {ket}".upper()
-    if "TBG" in bun.upper() or any(k in gabungan for k in ["ACETYLENE", "OKSIGEN", "NITROGEN", "KARBONDIOKSIDA", "CO2", "TABUNG"]):
-        return "Tabung"
-    if any(k in gabungan for k in ["TOOTH", "RIPPER", "CUTTING EDGE", "END BIT", "RECOIL", "GET AREA", "BUCKET", "SHANK"]):
-        return "Area GET"
-    if "CONSIGNMENT" in gabungan or any(k in gabungan for k in ["SWI", "ELNUSA", "KJD", "DUMA", "BP"]):
-        return "Consignment"
-    if any(k in gabungan for k in ["OLI", "COOLANT", "GREASE", "DEGREASER", "DUSTBLOCK", "ADBLUE", "IBC", "DRUM"]):
-        return "Oli Storage"
-    return default_area
 
 def susun_baris_sheet(vals_tanpa_section):
     bersih = [str(v).strip() for v in vals_tanpa_section]
@@ -257,15 +318,7 @@ else:
     if sheet_part is None:
         st.error("❌ Google Sheets belum terhubung. Periksa kembali menu Secrets di Streamlit Cloud!")
     else:
-        STOCK_HEADERS = [
-            "Tanggal Update", "Area", "Material", "Material Description",
-            "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
-        ]
-        ws_stock = get_or_create_ws(
-            spreadsheet,
-            "Monitoring Oli Tabung & GET",
-            STOCK_HEADERS
-        )
+        ws_stock = get_or_create_stock_ws(spreadsheet)
 
         # --- HALAMAN 1: DEK UTAMA (HANYA GRAFIK) ---
         if menu == "Dek Utama":
@@ -322,7 +375,7 @@ else:
         # --- HALAMAN 2: MONITORING PART SERVICE (KHUSUS TABEL OPEN EDIT LANGSUNG) ---
         elif menu == "Monitoring Part Service":
             st.title("⚙️ Monitoring Part Service")
-            st.caption("Edit langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
+            st.caption("Klik langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
             st.divider()
 
             try:
@@ -430,7 +483,7 @@ else:
             else:
                 st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
 
-        # --- HALAMAN 3: ARSIP & UNDUH CSV (SUB TERSENDIRI) ---
+        # --- HALAMAN 3: ARSIP & UNDUH CSV ---
         elif menu == "Arsip & Unduh CSV":
             st.title("📜 Arsip & Unduh CSV")
             st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format CSV.")
@@ -468,10 +521,10 @@ else:
             except Exception as e:
                 st.warning(f"Gagal memuat data: {e}")
 
-        # --- HALAMAN 4: MONITORING OLI, TABUNG & GET ---
+        # --- HALAMAN 4: MONITORING OLI, TABUNG & GET (ITEM SUDAH ADA, TINGGAL INPUT JUMLAH) ---
         elif menu == "Monitoring Oli, Tabung & GET":
             st.title("🛢️⛏️ Monitoring Oli, Tabung & GET")
-            st.caption("Edit langsung tabel stok aktual atau copy-paste blok data dari Excel (Material, Description, Fisik, SAP/CONS, Deviasi, BUn, KET).")
+            st.caption("Daftar item Oli Storage, Tabung, dan Area GET sudah tersedia — teman-teman tinggal klik dan isi jumlah Fisik, KET, atau Status.")
             st.divider()
 
             raw_stock = ws_stock.get_all_values() if ws_stock else []
@@ -496,207 +549,68 @@ else:
                         "Status": bersih[10] or "OPEN",
                     })
 
-            tab_edit, tab_paste = st.tabs(["✏️ Tabel Stok Aktual (Edit / Tambah)", "📋 Copy-Paste dari Excel"])
-
-            with tab_edit:
+            col_f1, col_f2 = st.columns([1, 2])
+            with col_f1:
                 filter_area = st.selectbox(
                     "Filter Area:",
-                    ["Semua Area", "Oli Storage", "Tabung", "Area GET", "Consignment"]
+                    ["Semua Area", "Oli Storage", "Tabung", "Area GET"]
                 )
+            with col_f2:
+                cari_item = st.text_input("🔍 Cari Material / Nama Item:")
 
-                df_stock = pd.DataFrame(stock_records) if stock_records else pd.DataFrame(columns=[
-                    "_sheet_row", "Tanggal Update", "Area", "Material", "Material Description",
-                    "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
-                ])
+            df_stock = pd.DataFrame(stock_records) if stock_records else pd.DataFrame(columns=[
+                "_sheet_row", "Tanggal Update", "Area", "Material", "Material Description",
+                "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET", "PIC", "Status"
+            ])
 
-                if filter_area != "Semua Area" and not df_stock.empty:
+            if not df_stock.empty:
+                if filter_area != "Semua Area":
                     df_stock = df_stock[df_stock["Area"] == filter_area].copy()
+                if cari_item.strip():
+                    mask_s = (
+                        df_stock["Material"].astype(str).str.contains(cari_item.strip(), case=False, na=False)
+                        | df_stock["Material Description"].astype(str).str.contains(cari_item.strip(), case=False, na=False)
+                    )
+                    df_stock = df_stock[mask_s].copy()
 
-                default_area = "Oli Storage" if filter_area == "Semua Area" else filter_area
-
-                edited_stock = st.data_editor(
-                    df_stock,
-                    hide_index=True,
-                    num_rows="dynamic",
-                    use_container_width=True,
-                    column_config={
-                        "_sheet_row": None,
-                        "Tanggal Update": st.column_config.TextColumn(
-                            "Tanggal Update",
-                            default=datetime.today().strftime("%d-%m-%Y")
-                        ),
-                        "Area": st.column_config.SelectboxColumn(
-                            "Area",
-                            options=["Oli Storage", "Tabung", "Area GET", "Consignment"],
-                            default=default_area
-                        ),
-                        "Material": st.column_config.TextColumn("Material"),
-                        "Material Description": st.column_config.TextColumn("Material Description"),
-                        "Fisik": st.column_config.TextColumn("Fisik"),
-                        "SAP / CONS": st.column_config.TextColumn("SAP / CONS"),
-                        "Deviasi": st.column_config.TextColumn("Deviasi"),
-                        "BUn": st.column_config.TextColumn("BUn"),
-                        "KET": st.column_config.TextColumn("KET"),
-                        "PIC": st.column_config.TextColumn("PIC", default=st.session_state.username),
-                        "Status": st.column_config.SelectboxColumn(
-                            "Status",
-                            options=["OPEN", "DONE"],
-                            default="OPEN"
-                        ),
-                    },
-                    key="editor_oli_tabung_get"
-                )
-
-                if st.button("💾 Simpan Perubahan Tabel Stok ke Google Sheets"):
-                    try:
-                        batch_updates = []
-                        new_rows = []
-
-                        for _, r_ed in edited_stock.iterrows():
-                            mat_val = str(r_ed.get("Material") or "").strip()
-                            desc_val = str(r_ed.get("Material Description") or "").strip()
-                            if not mat_val and not desc_val:
-                                continue
-
-                            fisik_val = str(r_ed.get("Fisik") or "").strip()
-                            ref_val = str(r_ed.get("SAP / CONS") or "").strip()
-                            dev_raw = str(r_ed.get("Deviasi") or "").strip()
-                            dev_val = dev_raw if dev_raw != "" else str(hitung_deviasi(fisik_val, ref_val))
-
-                            baris_data = [
-                                format_tanggal_seragam(r_ed.get("Tanggal Update") or datetime.today().strftime("%d-%m-%Y")),
-                                str(r_ed.get("Area") or "Oli Storage").strip(),
-                                mat_val,
-                                desc_val,
-                                fisik_val,
-                                ref_val,
-                                dev_val,
-                                str(r_ed.get("BUn") or "").strip(),
-                                str(r_ed.get("KET") or "").strip(),
-                                str(r_ed.get("PIC") or st.session_state.username).strip(),
-                                str(r_ed.get("Status") or "OPEN").strip(),
-                            ]
-
-                            s_row = r_ed.get("_sheet_row")
-                            if pd.notna(s_row) and int(s_row) >= 2:
-                                t_row = int(s_row)
-                                lama = raw_stock[t_row - 1] if t_row - 1 < len(raw_stock) else []
-                                while len(lama) < 11:
-                                    lama.append("")
-                                if baris_data != lama[:11]:
-                                    batch_updates.append({"range": f"A{t_row}:K{t_row}", "values": [baris_data]})
-                            else:
-                                new_rows.append(baris_data)
-
-                        if batch_updates:
-                            ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                        if new_rows:
-                            ws_stock.append_rows(new_rows, value_input_option="USER_ENTERED")
-
-                        if batch_updates or new_rows:
-                            st.success(f"🎉 Berhasil menyimpan **{len(batch_updates) + len(new_rows)}** baris stok! Tekan **R** untuk memuat ulang.")
-                        else:
-                            st.info("Tidak ada perubahan data stok yang perlu disimpan.")
-                    except Exception as e:
-                        st.error(f"Gagal menyimpan data stok: {e}")
-
-            with tab_paste:
-                st.markdown("Blok baris data di Excel (**tanpa baris judul kolom**), lalu tekan **Ctrl + C** dan **Ctrl + V** ke bawah.")
-                area_paksa = st.selectbox(
-                    "Penentuan Area untuk data yang di-paste:",
-                    ["Otomatis (Deteksi Oli / Tabung / GET / Consignment)", "Oli Storage", "Tabung", "Area GET", "Consignment"]
-                )
-                tgl_paksa = st.text_input("Tanggal Update (DD-MM-YYYY):", value=datetime.today().strftime("%d-%m-%Y"))
-
-                paste_stock = st.text_area(
-                    "Tempel data Excel di sini (urutan: Material | Description | Fisik | SAP/CONS | Deviasi | BUn | KET):",
-                    height=180,
-                    placeholder="1400000133\tSUPER COOLANT, KOMATSU SYCG-AF-NACDM\t800\t800\t0\tL\t"
-                )
-
-                if paste_stock.strip():
-                    lines = [ln for ln in paste_stock.splitlines() if ln.strip()]
-                    rows_parsed = [ln.split("\t") for ln in lines]
-                    max_c = max((len(r) for r in rows_parsed), default=0)
-                    norm_c = [r + [""] * (max_c - len(r)) for r in rows_parsed]
-
-                    preview_list = []
-                    final_rows = []
-                    for r in norm_c:
-                        mat_v = str(r[0]).strip() if len(r) > 0 else ""
-                        desc_v = str(r[1]).strip() if len(r) > 1 else ""
-                        # Lewati baris pemisah/subtotal kosong seperti 'IBC KOSONG' tanpa material
-                        if not mat_v and not desc_v:
-                            continue
-                        fis_v = str(r[2]).strip() if len(r) > 2 else ""
-                        sap_v = str(r[3]).strip() if len(r) > 3 else ""
-                        dev_v = str(r[4]).strip() if len(r) > 4 else ""
-                        if dev_v == "":
-                            dev_v = str(hitung_deviasi(fis_v, sap_v))
-                        bun_v = str(r[5]).strip() if len(r) > 5 else ""
-                        ket_v = str(r[6]).strip() if len(r) > 6 else ""
-
-                        area_v = (
-                            deteksi_area_otomatis(desc_v, bun_v, ket_v)
-                            if area_paksa.startswith("Otomatis")
-                            else area_paksa
-                        )
-                        tgl_v = format_tanggal_seragam(tgl_paksa) or datetime.today().strftime("%d-%m-%Y")
-
-                        baris = [
-                            tgl_v, area_v, mat_v, desc_v,
-                            fis_v, sap_v, dev_v, bun_v, ket_v,
-                            st.session_state.username, "OPEN"
-                        ]
-                        final_rows.append(baris)
-                        preview_list.append({
-                            "Tanggal Update": tgl_v,
-                            "Area": area_v,
-                            "Material": mat_v,
-                            "Material Description": desc_v,
-                            "Fisik": fis_v,
-                            "SAP / CONS": sap_v,
-                            "Deviasi": dev_v,
-                            "BUn": bun_v,
-                            "KET": ket_v
-                        })
-
-                    if preview_list:
-                        st.write("👀 **Pratinjau Data Sebelum Disimpan:**")
-                        st.dataframe(pd.DataFrame(preview_list).head(20), use_container_width=True)
-
-                        if st.button("🚀 Simpan Data Paste ke Google Sheets"):
-                            try:
-                                ws_stock.append_rows(final_rows, value_input_option="USER_ENTERED")
-                                st.success(f"🎉 Berhasil menambahkan **{len(final_rows)}** baris stok ke Google Sheets! Tekan **R** untuk melihatnya di tabel.")
-                            except Exception as e:
-                                st.error(f"Gagal menyimpan data paste: {e}")
-
-        # --- HALAMAN 5: UPLOAD MASSAL EXCEL ---
-        elif menu == "Upload Massal Excel":
-            st.title("📂 Input Massal Data WO (Super Simpel)")
-            st.caption("Format tanggal otomatis diseragamkan ke DD-MM-YYYY (contoh: 04-12-2026) dan kolom Section tidak dipakai.")
-
-            st.info(
-                "**Urutan Kolom Tanpa Section:**\n\n"
-                "1. **Tanggal WO** | 2. **No WO** *(Wajib)* | 3. **Unit** | "
-                "4. **PIC Penerima Doc** | 5. **Tanggal SCH** | 6. **No PR** | 7. **PIC Proses PR** | "
-                "8. **Status Supply** | 9. **PIC Penerima Part** | 10. **No GI**\n\n"
-                "*Catatan: Kolom yang belum ada datanya boleh dikosongkan saja di Excel.*"
+            edited_stock = st.data_editor(
+                df_stock,
+                hide_index=True,
+                num_rows="fixed",
+                use_container_width=True,
+                column_config={
+                    "_sheet_row": None,
+                    "Tanggal Update": st.column_config.TextColumn("Tanggal Update", disabled=True),
+                    "Area": st.column_config.TextColumn("Area", disabled=True),
+                    "Material": st.column_config.TextColumn("Material", disabled=True),
+                    "Material Description": st.column_config.TextColumn("Material Description", disabled=True),
+                    "Fisik": st.column_config.TextColumn("Fisik (Input Jumlah)"),
+                    "SAP / CONS": st.column_config.TextColumn("SAP / CONS", disabled=True),
+                    "Deviasi": st.column_config.TextColumn("Deviasi", disabled=True),
+                    "BUn": st.column_config.TextColumn("BUn", disabled=True),
+                    "KET": st.column_config.TextColumn("KET"),
+                    "PIC": st.column_config.TextColumn("PIC"),
+                    "Status": st.column_config.SelectboxColumn("Status", options=["OPEN", "DONE"]),
+                },
+                key="editor_oli_tabung_get"
             )
 
-            st.divider()
+            if st.button("💾 Simpan Input Stok ke Google Sheets"):
+                try:
+                    batch_updates = []
+                    updated_count = 0
+                    today_now = datetime.today().strftime("%d-%m-%Y")
 
-            tab1, tab2 = st.tabs(["📋 Copy-Paste dari Excel (Paling Cepat)", "📁 Upload File Excel (.xlsx / .csv)"])
+                    for _, r_ed in edited_stock.iterrows():
+                        target_row = int(r_ed["_sheet_row"])
+                        lama = raw_stock[target_row - 1] if target_row - 1 < len(raw_stock) else []
+                        while len(lama) < 11:
+                            lama.append("")
 
-            kolom_tanpa_section = [
-                "Tanggal WO", "No WO", "Unit",
-                "PIC Penerima Doc", "Tanggal SCH", "No PR",
-                "PIC Proses PR", "Status Supply", "PIC Penerima Part", "No GI"
-            ]
+                        fisik_val = str(r_ed.get("Fisik") or "").strip()
+                        ref_val = str(r_ed.get("SAP / CONS") or lama[5] or "").strip()
+                        dev_val = str(hitung_deviasi(fisik_val, ref_val))
+                        ket_val = str(r_ed.get("KET") or "").strip()
+                        status_val = str(r_ed.get("Status") or "OPEN").strip()
 
-            with tab1:
-                st.markdown("1. Blok baris data di Excel (**tanpa baris judul kolom**), lalu tekan **Ctrl + C**.")
-                st.markdown("2. Klik kotak di bawah, tekan **Ctrl + V**, lalu cross-check tabel pratinjau sebelum menyimpan.")
-
-                st.divider
+                        # Jika ada input Fisik atau KET, set PIC
