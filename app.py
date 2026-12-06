@@ -496,7 +496,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
         if bersih[1] == target_sub_area:
             records.append({
                 "_sheet_row": idx,
-                "Tanggal Update": format_tanggal_seragam(bersih[0]) or today_now,
+                "Tanggal Update": today_now,
                 "Sub Area": bersih[1],
                 "Material": bersih[3],
                 "Material Description": bersih[4],
@@ -566,18 +566,8 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
                 dev_val = str(hitung_deviasi(fisik_val, ref_val))
                 ket_val = str(r_ed.get("KET") or "").strip()
 
-                tgl_val = today_now
-                    today_now
-                    if (
-                        fisik_val != str(lama[5]).strip()
-                        or ref_val != str(lama[6]).strip()
-                        or ket_val != str(lama[9]).strip()
-                    )
-                    else (format_tanggal_seragam(lama[0]) or today_now)
-                )
-
                 baris_baru = [
-                    tgl_val,
+                    today_now,
                     str(lama[1]).strip(),
                     str(lama[2]).strip(),
                     str(lama[3]).strip(),
@@ -599,7 +589,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
             if batch_updates:
                 with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
                     ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
-                st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris {target_sub_area}! Tekan **R** untuk memuat ulang Deviasi & Tanggal terbaru.")
+                st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris {target_sub_area} (Tanggal: **{today_now}**)! Tekan **R** untuk memuat ulang Deviasi terbaru.")
             else:
                 st.info("Tidak ada perubahan jumlah stok yang perlu disimpan.")
         except Exception as e:
