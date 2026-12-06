@@ -6,6 +6,7 @@ from google.oauth2.service_account import Credentials
 from datetime import datetime, date
 import html
 import json
+import time
 
 # --- PENGATURAN TAMPILAN & TEMA BAJAK LAUT ---
 st.set_page_config(
@@ -143,7 +144,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive"
 ]
 
-@st.cache_resource
+@st.cache_resource(ttl=300)
 def init_spreadsheet():
     try:
         if hasattr(st, "secrets") and "gcp_service_account" in st.secrets:
@@ -330,58 +331,92 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
 ]
 
+def _buka_worksheet_aman(ss, nama_ws, rows=300, cols=15):
+    for percobaan in range(3):
+        try:
+            return ss.worksheet(nama_ws)
+        except gspread.WorksheetNotFound:
+            try:
+                return ss.add_worksheet(title=nama_ws, rows=rows, cols=cols)
+            except gspread.exceptions.APIError:
+                time.sleep(1.5 * (percobaan + 1))
+        except gspread.exceptions.APIError:
+            time.sleep(1.5 * (percobaan + 1))
+    return ss.worksheet(nama_ws)
+
 def get_or_create_stock_ws(ss):
     if ss is None:
         return None
     today_str = datetime.today().strftime("%d-%m-%Y")
     try:
-        ws = ss.worksheet("Monitoring Oli Tabung & GET")
-    except gspread.WorksheetNotFound:
-        ws = ss.add_worksheet(title="Monitoring Oli Tabung & GET", rows=300, cols=15)
-        ws.append_row(STOCK_HEADERS)
+        ws = _buka_worksheet_aman(ss, "Monitoring Oli Tabung & GET", rows=300, cols=15)
+        existing = ws.get_all_values()
+        if not existing or existing[0][:10] != STOCK_HEADERS:
+            ws.clear()
+            ws.append_row(STOCK_HEADERS)
+            existing = [STOCK_HEADERS]
 
-    existing = ws.get_all_values()
-    if not existing or existing[0][:10] != STOCK_HEADERS:
-        ws.clear()
-        ws.append_row(STOCK_HEADERS)
-        existing = [STOCK_HEADERS]
-
-    if len(existing) == 1:
-        seed_rows = [
-            [
-                today_str, sub_area, kat, mat, desc,
-                "", ref_val, "", bun, ket
+        if len(existing) == 1:
+            seed_rows = [
+                [
+                    today_str, sub_area, kat, mat, desc,
+                    "", ref_val, "", bun, ket
+                ]
+                for sub_area, kat, mat, desc, ref_val, bun, ket in DEFAULT_STOCK_ITEMS
             ]
-            for sub_area, kat, mat, desc, ref_val, bun, ket in DEFAULT_STOCK_ITEMS
-        ]
-        if seed_rows:
-            ws.append_rows(seed_rows, value_input_option="USER_ENTERED")
-    else:
-        migrate_updates = []
-        for idx, r in enumerate(existing[1:], start=2):
-            bersih = [str(x).strip() for x in r]
-            while len(bersih) < 10:
-                bersih.append("")
-            sub_lama = bersih[1]
-            kat_lama = bersih[2]
-            bun_lama = bersih[8].upper()
-            ket_lama = bersih[9].upper()
+            if seed_rows:
+                ws.append_rows(seed_rows, value_input_option="USER_ENTERED")
+        else:
+            migrate_updates = []
+            for idx, r in enumerate(existing[1:], start=2):
+                bersih = [str(x).strip() for x in r]
+                while len(bersih) < 10:
+                    bersih.append("")
+                sub_lama = bersih[1]
+                kat_lama = bersih[2]
+                bun_lama = bersih[8].upper()
+                ket_lama = bersih[9].upper()
 
-            if sub_lama == "Consignment" or "CONSIGNMENT" in kat_lama.upper():
-                if sub_lama == "Consignment":
-                    if bun_lama in ("L", "KG") or any(k in ket_lama for k in ("SWI", "EON", "ELNUSA", "TU")):
-                        bersih[1] = "Consignment Oli & Grease"
-                    else:
-                        bersih[1] = "Consignment GET & Komponen"
-                bersih[2] = "CONSIGNMENT"
-                if bersih[:10] != r[:10]:
-                    migrate_updates.append({
-                        "range": f"A{idx}:J{idx}",
-                        "values": [bersih[:10]]
-                    })
-        if migrate_updates:
-            ws.batch_update(migrate_updates, value_input_option="USER_ENTERED")
-    return ws
+                if sub_lama == "Consignment" or "CONSIGNMENT" in kat_lama.upper():
+                    if sub_lama == "Consignment":
+                        if bun_lama in ("L", "KG") or any(k in ket_lama for k in ("SWI", "EON", "ELNUSA", "TU")):
+                            bersih[1] = "Consignment Oli & Grease"
+                        else:
+                            bersih[1] = "Consignment GET & Komponen"
+                    bersih[2] = "CONSIGNMENT"
+                    if bersih[:10] != r[:10]:
+                        migrate_updates.append({
+                            "range": f"A{idx}:J{idx}",
+                            "values": [bersih[:10]]
+                        })
+            if migrate_updates:
+                ws.batch_update(migrate_updates, value_input_option="USER_ENTERED")
+        return ws
+    except gspread.exceptions.APIError as e:
+        st.warning(f"⚠️ Google Sheets API sedang padat/terbatas sesaat ({e}). Silakan tunggu beberapa detik lalu tekan **R**.")
+        return None
+    except Exception as e:
+        st.error(f"Gagal menyiapkan sheet stok: {e}")
+        return None
+
+@st.cache_data(ttl=45)
+def baca_baris_stock_cached(_ss_title, _cache_bust):
+    if spreadsheet is None:
+        return []
+    ws = _buka_worksheet_aman(spreadsheet, "Monitoring Oli Tabung & GET", rows=300, cols=15)
+    return ws.get_all_values()
+
+@st.cache_data(ttl=45)
+def baca_baris_part_cached(_ss_title, _cache_bust):
+    if spreadsheet is None:
+        return []
+    ws0 = spreadsheet.get_worksheet(0)
+    return ws0.get_all_values() if ws0 is not None else []
+
+def bust_cache():
+    st.session_state.cache_bust = st.session_state.get("cache_bust", 0) + 1
+    baca_baris_stock_cached.clear()
+    baca_baris_part_cached.clear()
 
 sheet_part = spreadsheet.get_worksheet(0) if spreadsheet is not None else None
 
@@ -474,17 +509,15 @@ def is_row_open(row_vals):
     return status not in selesai_tags
 
 # --- HELPER RENDER SUB-HALAMAN OLI, TABUNG, GET & CONSIGNMENT ---
-def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=False):
+def render_sub_stok(ws_stock, raw_stock, target_sub_area, judul, subjudul, is_consignment=False):
     st.title(judul)
     st.caption(subjudul)
     if is_consignment:
         st.markdown('<div class="cons-badge">🟡 ITEM CONSIGNMENT (PEMBANDING KOLOM CONS)</div>', unsafe_allow_html=True)
     st.divider()
 
-    try:
-        raw_stock = ws_stock.get_all_values() if ws_stock else []
-    except Exception as e:
-        st.error(f"Gagal membaca data stok: {e}")
+    if not raw_stock:
+        st.warning("Data stok belum tersedia atau sedang terkena batas kuota API. Coba tekan **R** beberapa saat lagi.")
         return
 
     today_now = datetime.today().strftime("%d-%m-%Y")
@@ -551,6 +584,9 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
     )
 
     if st.button(f"💾 Simpan Update {target_sub_area}", key=f"btn_save_{target_sub_area}"):
+        if ws_stock is None:
+            st.error("Koneksi worksheet stok tidak tersedia saat ini.")
+            return
         try:
             batch_updates = []
             updated_count = 0
@@ -589,6 +625,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
             if batch_updates:
                 with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
                     ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                bust_cache()
                 st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris {target_sub_area} (Tanggal: **{today_now}**)! Tekan **R** untuk memuat ulang Deviasi terbaru.")
             else:
                 st.info("Tidak ada perubahan jumlah stok yang perlu disimpan.")
@@ -596,7 +633,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
             st.error(f"Gagal menyimpan data: {e}")
 
 # --- HELPER RENDER LAPORAN TERPISAH (STOCK VS CONSIGNMENT) ---
-def render_laporan_stok(ws_stock, mode_consignment=False):
+def render_laporan_stok(raw_stock, mode_consignment=False):
     if mode_consignment:
         st.title("🟡 Laporan — CONSIGNMENT")
         st.caption("Warna pembeda: Kuning Emas (Consignment Oli & Grease) & Oranye (Consignment GET & Komponen). Klik Salin Gambar / Unduh PNG HD / Salin Teks.")
@@ -611,12 +648,6 @@ def render_laporan_stok(ws_stock, mode_consignment=False):
         key_prefix = "lap_stock"
 
     st.divider()
-
-    try:
-        raw_stock = ws_stock.get_all_values() if ws_stock else []
-    except Exception as e:
-        st.error(f"Gagal membaca data stok: {e}")
-        return
 
     if len(raw_stock) <= 1:
         st.info("Belum ada data stok tersimpan.")
@@ -1038,6 +1069,9 @@ if "logged_in" not in st.session_state:
 if "active_page" not in st.session_state:
     st.session_state.active_page = "Dek Utama"
 
+if "cache_bust" not in st.session_state:
+    st.session_state.cache_bust = 0
+
 def pilih_halaman(nama_halaman):
     st.session_state.active_page = nama_halaman
 
@@ -1109,6 +1143,11 @@ else:
         st.error("❌ Google Sheets belum terhubung. Periksa kembali menu Secrets di Streamlit Cloud!")
     else:
         ws_stock = get_or_create_stock_ws(spreadsheet)
+        try:
+            raw_stock = baca_baris_stock_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
+        except Exception as e:
+            st.warning(f"⚠️ Gagal membaca cache stok: {e}")
+            raw_stock = []
 
         # --- HALAMAN 1: DEK UTAMA (HANYA GRAFIK) ---
         if menu == "Dek Utama":
@@ -1117,7 +1156,7 @@ else:
             st.divider()
 
             try:
-                all_part_data = sheet_part.get_all_values()
+                all_part_data = baca_baris_part_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
             except Exception as e:
                 st.error(f"Gagal membaca data Part Service: {e}")
                 all_part_data = []
@@ -1134,7 +1173,7 @@ else:
                     else:
                         part_done += 1
 
-            stock_rows = ws_stock.get_all_values()[1:] if ws_stock else []
+            stock_rows = raw_stock[1:] if len(raw_stock) > 1 else []
             valid_stock = [r for r in stock_rows if len(r) > 4 and str(r[4]).strip()]
             stock_terisi = sum(1 for r in valid_stock if len(r) > 5 and str(r[5]).strip() != "")
             stock_belum = max(len(valid_stock) - stock_terisi, 0)
@@ -1163,7 +1202,7 @@ else:
             st.divider()
 
             try:
-                all_part_data = sheet_part.get_all_values()
+                all_part_data = baca_baris_part_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
             except Exception as e:
                 st.error(f"Gagal membaca data Google Sheets: {e}")
                 all_part_data = []
@@ -1259,6 +1298,7 @@ else:
                         if batch_updates:
                             with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
                                 sheet_part.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                            bust_cache()
                             st.success(f"🎉 Berhasil meng-update **{updated_count}** baris WO! Tekan **R** untuk memuat ulang data terbaru.")
                         else:
                             st.info("Tidak ada perubahan data yang perlu disimpan.")
@@ -1273,7 +1313,7 @@ else:
             st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format CSV.")
             st.divider()
             try:
-                all_part_data = sheet_part.get_all_values()
+                all_part_data = baca_baris_part_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
                 if len(all_part_data) > 1:
                     raw_headers = all_part_data[0]
                     df_arsip = pd.DataFrame(all_part_data[1:], columns=raw_headers)
@@ -1309,6 +1349,7 @@ else:
         elif menu == "Oli & Storage":
             render_sub_stok(
                 ws_stock,
+                raw_stock,
                 "Oli & Storage",
                 "🛢️ Update Stock Aktual: Oli & Storage",
                 "Barang milik Stock (SAP) — klik dan isi kolom Fisik (Input Jumlah), SAP, atau KET setiap hari.",
@@ -1318,6 +1359,7 @@ else:
         elif menu == "Tabung Gas":
             render_sub_stok(
                 ws_stock,
+                raw_stock,
                 "Tabung Gas",
                 "🧪 Update Stock Aktual: Tabung Gas",
                 "Tabung isi & tabung kosong — isi jumlah aktual fisik harian dan update angka SAP jika berubah.",
@@ -1327,6 +1369,7 @@ else:
         elif menu == "Area GET":
             render_sub_stok(
                 ws_stock,
+                raw_stock,
                 "Area GET",
                 "⛏️ Update Stock Aktual: Area GET",
                 "Barang GET & komponen Stock (SAP) — isi jumlah aktual fisik harian dan update angka SAP jika berubah.",
@@ -1334,11 +1377,12 @@ else:
             )
 
         elif menu == "Laporan Stock":
-            render_laporan_stok(ws_stock, mode_consignment=False)
+            render_laporan_stok(raw_stock, mode_consignment=False)
 
         elif menu == "Consignment Oli & Grease":
             render_sub_stok(
                 ws_stock,
+                raw_stock,
                 "Consignment Oli & Grease",
                 "🟡 Update Stock Aktual: Consignment Oli & Grease",
                 "Khusus Consignment Oli & Grease (SWI, EON, ELNUSA, TU) — isi Fisik dan update kolom CONS sesuai transaksi harian.",
@@ -1348,6 +1392,7 @@ else:
         elif menu == "Consignment GET & Komponen":
             render_sub_stok(
                 ws_stock,
+                raw_stock,
                 "Consignment GET & Komponen",
                 "🟠 Update Stock Aktual: Consignment GET & Komponen",
                 "Khusus Consignment GET & Komponen (BP, KJD, DUMA) — isi Fisik dan update kolom CONS sesuai transaksi harian.",
@@ -1355,7 +1400,7 @@ else:
             )
 
         elif menu == "Laporan Consignment":
-            render_laporan_stok(ws_stock, mode_consignment=True)
+            render_laporan_stok(raw_stock, mode_consignment=True)
 
         # --- HALAMAN 5: UPLOAD MASSAL EXCEL ---
         elif menu == "Upload Massal Excel":
@@ -1441,6 +1486,7 @@ else:
 
                                 if rows_to_add:
                                     sheet_part.append_rows(rows_to_add)
+                                    bust_cache()
 
                             st.success(f"🎉 Berhasil memasukkan **{len(rows_to_add)}** data WO ke Google Sheets!")
                             if dup > 0:
@@ -1499,6 +1545,7 @@ else:
 
                                 if rows_to_add:
                                     sheet_part.append_rows(rows_to_add)
+                                    bust_cache()
 
                             st.success(f"🎉 Berhasil mengunggah **{len(rows_to_add)}** data WO baru!")
                             if dup > 0:
