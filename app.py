@@ -566,7 +566,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
                 dev_val = str(hitung_deviasi(fisik_val, ref_val))
                 ket_val = str(r_ed.get("KET") or "").strip()
 
-                tgl_val = (
+                tgl_val = today_now
                     today_now
                     if (
                         fisik_val != str(lama[5]).strip()
