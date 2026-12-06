@@ -1272,20 +1272,24 @@ else:
                 sub_progress_rows.append({"Sub Area": sub_name, "Status": "Sudah Input", "Jumlah": terisi_sub})
                 sub_progress_rows.append({"Sub Area": sub_name, "Status": "Belum Input", "Jumlah": belum_sub})
 
-            # Rekap siapa yang input di hari tersebut & hari-hari berikutnya
+          # Rekap siapa yang input di hari tersebut & hari-hari berikutnya (hanya yang punya tag [Input: Nama])
             rekap_harian = {}
             for r in valid_stock:
                 tgl_item = format_tanggal_seragam(r[0])
                 penginput = ekstrak_penginput_ket(r[9])
                 sub_item = r[1]
-                if tgl_item and (r[5] != "" or penginput != "-"):
+                if tgl_item and penginput != "-":
                     kunci = (tgl_item, penginput)
                     if kunci not in rekap_harian:
-                        rekap_harian[kunci] = {"Tanggal": tgl_item, "Penginput": penginput, "Item Diupdate": 0, "_areas": []}
+                        rekap_harian[kunci] = {
+                            "Tanggal": tgl_item,
+                            "Penginput": penginput,
+                            "Item Diupdate": 0,
+                            "_areas": []
+                        }
                     rekap_harian[kunci]["Item Diupdate"] += 1
                     if sub_item and sub_item not in rekap_harian[kunci]["_areas"]:
                         rekap_harian[kunci]["_areas"].append(sub_item)
-
             def _tgl_sort_key(tgl_s):
                 try:
                     return datetime.strptime(tgl_s, "%d-%m-%Y")
