@@ -144,23 +144,44 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive"
 ]
 
-@st.cache_resource(ttl=300)
+@st.cache_resource(ttl=600)
 def init_spreadsheet():
-    try:
-        if hasattr(st, "secrets") and "gcp_service_account" in st.secrets:
-            creds_dict = dict(st.secrets["gcp_service_account"])
-            creds_dict["private_key"] = creds_dict["private_key"].replace("\\n", "\n")
-            creds = Credentials.from_service_account_info(creds_dict, scopes=SCOPES)
-        else:
-            creds = Credentials.from_service_account_file("credentials.json", scopes=SCOPES)
+    for attempt in range(3):
+        try:
+            if hasattr(st, "secrets") and "gcp_service_account" in st.secrets:
+                creds_dict = dict(st.secrets["gcp_service_account"])
+                creds_dict["private_key"] = creds_dict["private_key"].replace("\\n", "\n")
+                creds = Credentials.from_service_account_info(creds_dict, scopes=SCOPES)
+            else:
+                creds = Credentials.from_service_account_file("credentials.json", scopes=SCOPES)
 
-        client = gspread.authorize(creds)
-        return client.open("Monitoring Serah Terima Part Service")
-    except Exception as e:
-        st.error(f"Detail Error Koneksi: {e}")
-        return None
+            client = gspread.authorize(creds)
+            return client.open("Monitoring Serah Terima Part Service")
+        except gspread.exceptions.APIError:
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+            else:
+                return None
+        except Exception:
+            return None
+    return None
 
 spreadsheet = init_spreadsheet()
+
+def get_part_ws_safe(ss):
+    if ss is None:
+        return None
+    for attempt in range(3):
+        try:
+            return ss.get_worksheet(0)
+        except gspread.exceptions.APIError:
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+            else:
+                return None
+        except Exception:
+            return None
+    return None
 
 STOCK_HEADERS = [
     "Tanggal Update", "Sub Area", "Kategori", "Material",
@@ -326,9 +347,9 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
 ]
 
 def _buka_worksheet_aman(ss, nama_ws, rows=300, cols=15):
@@ -339,10 +360,12 @@ def _buka_worksheet_aman(ss, nama_ws, rows=300, cols=15):
             try:
                 return ss.add_worksheet(title=nama_ws, rows=rows, cols=cols)
             except gspread.exceptions.APIError:
-                time.sleep(1.5 * (percobaan + 1))
+                if percobaan < 2:
+                    time.sleep(1.5 * (percobaan + 1))
         except gspread.exceptions.APIError:
-            time.sleep(1.5 * (percobaan + 1))
-    return ss.worksheet(nama_ws)
+            if percobaan < 2:
+                time.sleep(1.5 * (percobaan + 1))
+    return None
 
 def get_or_create_stock_ws(ss):
     if ss is None:
@@ -350,6 +373,8 @@ def get_or_create_stock_ws(ss):
     today_str = datetime.today().strftime("%d-%m-%Y")
     try:
         ws = _buka_worksheet_aman(ss, "Monitoring Oli Tabung & GET", rows=300, cols=15)
+        if ws is None:
+            return None
         existing = ws.get_all_values()
         if not existing or existing[0][:10] != STOCK_HEADERS:
             ws.clear()
@@ -393,32 +418,46 @@ def get_or_create_stock_ws(ss):
                 ws.batch_update(migrate_updates, value_input_option="USER_ENTERED")
         return ws
     except gspread.exceptions.APIError as e:
-        st.warning(f"⚠️ Google Sheets API sedang padat/terbatas sesaat ({e}). Silakan tunggu beberapa detik lalu tekan **R**.")
+        st.warning(f"⚠️ Google Sheets API sedang padat/terbatas sesaat ({e}). Tunggu sebentar lalu klik **Refresh Data**.")
         return None
     except Exception as e:
         st.error(f"Gagal menyiapkan sheet stok: {e}")
         return None
 
-@st.cache_data(ttl=45)
-def baca_baris_stock_cached(_ss_title, _cache_bust):
+@st.cache_data(ttl=90)
+def baca_baris_stock_cached(_cache_bust):
     if spreadsheet is None:
         return []
-    ws = _buka_worksheet_aman(spreadsheet, "Monitoring Oli Tabung & GET", rows=300, cols=15)
-    return ws.get_all_values()
+    for attempt in range(3):
+        try:
+            ws = _buka_worksheet_aman(spreadsheet, "Monitoring Oli Tabung & GET", rows=300, cols=15)
+            return ws.get_all_values() if ws is not None else []
+        except gspread.exceptions.APIError:
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+        except Exception:
+            return []
+    return []
 
-@st.cache_data(ttl=45)
-def baca_baris_part_cached(_ss_title, _cache_bust):
-    if spreadsheet is None:
+@st.cache_data(ttl=90)
+def baca_baris_part_cached(_cache_bust):
+    ws0 = get_part_ws_safe(spreadsheet)
+    if ws0 is None:
         return []
-    ws0 = spreadsheet.get_worksheet(0)
-    return ws0.get_all_values() if ws0 is not None else []
+    for attempt in range(3):
+        try:
+            return ws0.get_all_values()
+        except gspread.exceptions.APIError:
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+        except Exception:
+            return []
+    return []
 
 def bust_cache():
     st.session_state.cache_bust = st.session_state.get("cache_bust", 0) + 1
     baca_baris_stock_cached.clear()
     baca_baris_part_cached.clear()
-
-sheet_part = spreadsheet.get_worksheet(0) if spreadsheet is not None else None
 
 # --- FUNGSI SERAGAMKAN FORMAT TANGGAL (DD-MM-YYYY) ---
 BULAN_ID = {
@@ -517,7 +556,7 @@ def render_sub_stok(ws_stock, raw_stock, target_sub_area, judul, subjudul, is_co
     st.divider()
 
     if not raw_stock:
-        st.warning("Data stok belum tersedia atau sedang terkena batas kuota API. Coba tekan **R** beberapa saat lagi.")
+        st.warning("Data stok belum tersedia atau sedang terkena batas kuota API. Tunggu sebentar lalu klik **Refresh Data**.")
         return
 
     today_now = datetime.today().strftime("%d-%m-%Y")
@@ -1101,11 +1140,17 @@ else:
     role_badge = "👑 KAPTEN" if st.session_state.role == "Kapten" else "⚓ TIM WAREHOUSE"
     st.sidebar.success(f"🟢 **{st.session_state.username}**\n\n*{role_badge}*")
 
-    if st.sidebar.button("🚪 LOGOUT", use_container_width=True):
-        st.session_state.logged_in = False
-        st.session_state.username = ""
-        st.session_state.role = ""
-        st.rerun()
+    c_btn1, c_btn2 = st.sidebar.columns(2)
+    with c_btn1:
+        if st.button("🔄 Refresh", use_container_width=True):
+            bust_cache()
+            st.rerun()
+    with c_btn2:
+        if st.button("🚪 Logout", use_container_width=True):
+            st.session_state.logged_in = False
+            st.session_state.username = ""
+            st.session_state.role = ""
+            st.rerun()
 
     st.sidebar.markdown("---")
     st.sidebar.markdown('<div class="sub-menu-label">NAVIGASI UTAMA</div>', unsafe_allow_html=True)
@@ -1138,16 +1183,13 @@ else:
             pilih_halaman("Laporan Consignment")
 
     menu = st.session_state.active_page
+    sheet_part = get_part_ws_safe(spreadsheet)
 
-    if sheet_part is None:
-        st.error("❌ Google Sheets belum terhubung. Periksa kembali menu Secrets di Streamlit Cloud!")
+    if spreadsheet is None or sheet_part is None:
+        st.warning("⚠️ Google Sheets belum terhubung atau kuota Google Sheets API sedang padat sesaat. Tunggu sekitar 15–30 detik lalu klik **🔄 Refresh** di sidebar.")
     else:
         ws_stock = get_or_create_stock_ws(spreadsheet)
-        try:
-            raw_stock = baca_baris_stock_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
-        except Exception as e:
-            st.warning(f"⚠️ Gagal membaca cache stok: {e}")
-            raw_stock = []
+        raw_stock = baca_baris_stock_cached(st.session_state.cache_bust)
 
         # --- HALAMAN 1: DEK UTAMA (HANYA GRAFIK) ---
         if menu == "Dek Utama":
@@ -1155,11 +1197,7 @@ else:
             st.caption(f"Kru aktif: **{st.session_state.username}** — Ringkasan visual status pekerjaan.")
             st.divider()
 
-            try:
-                all_part_data = baca_baris_part_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
-            except Exception as e:
-                st.error(f"Gagal membaca data Part Service: {e}")
-                all_part_data = []
+            all_part_data = baca_baris_part_cached(st.session_state.cache_bust)
 
             part_open = 0
             part_done = 0
@@ -1201,11 +1239,7 @@ else:
             st.caption("Klik langsung sel No PR, PIC Proses PR, Status Supply, PIC Penerima Part, atau No GI pada tabel OPEN, lalu simpan.")
             st.divider()
 
-            try:
-                all_part_data = baca_baris_part_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
-            except Exception as e:
-                st.error(f"Gagal membaca data Google Sheets: {e}")
-                all_part_data = []
+            all_part_data = baca_baris_part_cached(st.session_state.cache_bust)
 
             open_records = []
             for idx, r in enumerate(all_part_data[1:], start=2):
@@ -1313,7 +1347,7 @@ else:
             st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format CSV.")
             st.divider()
             try:
-                all_part_data = baca_baris_part_cached("Monitoring Serah Terima Part Service", st.session_state.cache_bust)
+                all_part_data = baca_baris_part_cached(st.session_state.cache_bust)
                 if len(all_part_data) > 1:
                     raw_headers = all_part_data[0]
                     df_arsip = pd.DataFrame(all_part_data[1:], columns=raw_headers)
