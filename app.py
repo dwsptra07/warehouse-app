@@ -1,6 +1,7 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
+import altair as alt
 import gspread
 from google.oauth2.service_account import Credentials
 from datetime import datetime, date
@@ -190,6 +191,7 @@ STOCK_HEADERS = [
 
 STOCK_SUB_AREAS = ["Oli & Storage", "Tabung Gas", "Area GET"]
 CONS_SUB_AREAS = ["Consignment Oli & Grease", "Consignment GET & Komponen"]
+ALL_SUB_AREAS = STOCK_SUB_AREAS + CONS_SUB_AREAS
 
 SUB_AREA_THEME = {
     "Oli & Storage": {
@@ -347,9 +349,9 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGNMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
 ]
 
 def _buka_worksheet_aman(ss, nama_ws, rows=300, cols=15):
@@ -1191,47 +1193,149 @@ else:
         ws_stock = get_or_create_stock_ws(spreadsheet)
         raw_stock = baca_baris_stock_cached(st.session_state.cache_bust)
 
-        # --- HALAMAN 1: DEK UTAMA (HANYA GRAFIK) ---
+        # --- HALAMAN 1: DEK UTAMA (DASHBOARD OPERASIONAL) ---
         if menu == "Dek Utama":
-            st.title("🏴‍☠️ Dek Utama: Grafik Progres Warehouse")
-            st.caption(f"Kru aktif: **{st.session_state.username}** — Ringkasan visual status pekerjaan.")
+            today_str = datetime.today().strftime("%d-%m-%Y")
+            st.title("🏴‍☠️ Dek Utama: Ringkasan Operasional Warehouse")
+            st.caption(f"Kru aktif: **{st.session_state.username}** • Tanggal: **{today_str}**")
             st.divider()
 
             all_part_data = baca_baris_part_cached(st.session_state.cache_bust)
 
             part_open = 0
             part_done = 0
+            status_counts = {}
+            pic_open_counts = {}
+
             for r in all_part_data[1:]:
                 bersih_r = [str(x).strip() for x in r]
                 while len(bersih_r) < 11:
                     bersih_r.append("")
                 if bersih_r[1]:
+                    st_label = bersih_r[8].upper() if bersih_r[8] else "OPEN"
+                    status_counts[st_label] = status_counts.get(st_label, 0) + 1
                     if is_row_open(bersih_r):
                         part_open += 1
+                        pic_nama = bersih_r[7] or bersih_r[9] or bersih_r[4] or "Belum Ditentukan"
+                        pic_open_counts[pic_nama] = pic_open_counts.get(pic_nama, 0) + 1
                     else:
                         part_done += 1
 
+            total_part = part_open + part_done
+            done_pct = (part_done / total_part * 100) if total_part > 0 else 0.0
+
             stock_rows = raw_stock[1:] if len(raw_stock) > 1 else []
-            valid_stock = [r for r in stock_rows if len(r) > 4 and str(r[4]).strip()]
-            stock_terisi = sum(1 for r in valid_stock if len(r) > 5 and str(r[5]).strip() != "")
-            stock_belum = max(len(valid_stock) - stock_terisi, 0)
+            valid_stock = []
+            for r in stock_rows:
+                bersih_s = [str(x).strip() for x in r]
+                while len(bersih_s) < 10:
+                    bersih_s.append("")
+                if bersih_s[4]:
+                    valid_stock.append(bersih_s)
+
+            stock_terisi = sum(1 for r in valid_stock if r[5] != "")
+            stock_total = len(valid_stock)
+            stock_hari_ini = sum(
+                1 for r in valid_stock
+                if r[5] != "" and format_tanggal_seragam(r[0]) == today_str
+            )
+
+            selisih_items = []
+            sub_progress_rows = []
+            for sub_name in ALL_SUB_AREAS:
+                items_sub = [r for r in valid_stock if r[1] == sub_name]
+                terisi_sub = sum(1 for r in items_sub if r[5] != "")
+                belum_sub = max(len(items_sub) - terisi_sub, 0)
+                sub_progress_rows.append({"Sub Area": sub_name, "Status": "Sudah Input", "Jumlah": terisi_sub})
+                sub_progress_rows.append({"Sub Area": sub_name, "Status": "Belum Input", "Jumlah": belum_sub})
+
+            for r in valid_stock:
+                dev_raw = r[7] if r[7] != "" else str(hitung_deviasi(r[5], r[6]))
+                dev_num = parse_angka(dev_raw)
+                if dev_num is not None and dev_num != 0:
+                    selisih_items.append({
+                        "Sub Area": r[1],
+                        "Material": r[3],
+                        "Material Description": r[4],
+                        "Fisik": r[5],
+                        "SAP / CONS": r[6],
+                        "Deviasi": dev_num,
+                        "BUn": r[8],
+                    })
 
             k1, k2, k3, k4 = st.columns(4)
-            k1.metric("⚙️ Part Service OPEN", part_open)
-            k2.metric("✅ Part Service DONE", part_done)
-            k3.metric("🏗️ Open Storage Belum Input", stock_belum)
-            k4.metric("✅ Open Storage Sudah Input", stock_terisi)
+            k1.metric("⚙️ Part Service OPEN", part_open, delta=f"dari {total_part} WO", delta_color="off")
+            k2.metric("✅ Part Service DONE", f"{done_pct:.1f}%", delta=f"{part_done} WO selesai", delta_color="normal")
+            k3.metric("🏗️ Open Storage Terinput", f"{stock_terisi}/{stock_total}", delta=f"Update hari ini: {stock_hari_ini}", delta_color="off")
+            k4.metric("⚠️ Item Selisih (Dev ≠ 0)", len(selisih_items), delta="Perlu cek fisik/SAP" if selisih_items else "Semua sesuai", delta_color="inverse" if selisih_items else "normal")
 
             st.divider()
 
-            df_chart = pd.DataFrame({
-                "Kategori Monitoring": ["Monitoring Part Service", "Update Open Storage"],
-                "Belum Selesai / Belum Input": [part_open, stock_belum],
-                "Selesai / Sudah Input": [part_done, stock_terisi],
-            }).set_index("Kategori Monitoring")
+            g1, g2 = st.columns(2)
 
-            st.subheader("📊 Grafik Progres Harian Warehouse")
-            st.bar_chart(df_chart, height=340)
+            with g1:
+                st.subheader("📋 Distribusi Status Part Service")
+                if status_counts:
+                    df_status = pd.DataFrame([
+                        {"Status": k, "Jumlah WO": v}
+                        for k, v in sorted(status_counts.items(), key=lambda x: x[1], reverse=True)
+                    ])
+                    chart_status = (
+                        alt.Chart(df_status)
+                        .mark_bar(cornerRadiusEnd=6)
+                        .encode(
+                            x=alt.X("Jumlah WO:Q", title="Jumlah WO"),
+                            y=alt.Y("Status:N", sort="-x", title="Status Supply"),
+                            color=alt.Color("Status:N", legend=None),
+                            tooltip=["Status", "Jumlah WO"]
+                        )
+                        .properties(height=280)
+                    )
+                    st.altair_chart(chart_status, use_container_width=True)
+                else:
+                    st.info("Belum ada data status Part Service.")
+
+            with g2:
+                st.subheader("🏗️ Progres Input Open Storage per Sub Area")
+                df_sub_prog = pd.DataFrame(sub_progress_rows)
+                chart_sub = (
+                    alt.Chart(df_sub_prog)
+                    .mark_bar(cornerRadiusEnd=4)
+                    .encode(
+                        x=alt.X("Jumlah:Q", title="Jumlah Item"),
+                        y=alt.Y("Sub Area:N", sort=ALL_SUB_AREAS, title="Sub Area"),
+                        color=alt.Color(
+                            "Status:N",
+                            scale=alt.Scale(domain=["Sudah Input", "Belum Input"], range=["#22c55e", "#f59e0b"]),
+                            legend=alt.Legend(title="Keterangan")
+                        ),
+                        tooltip=["Sub Area", "Status", "Jumlah"]
+                    )
+                    .properties(height=280)
+                )
+                st.altair_chart(chart_sub, use_container_width=True)
+
+            st.divider()
+
+            p1, p2 = st.columns(2)
+
+            with p1:
+                st.subheader("👷 Beban WO OPEN per PIC")
+                if pic_open_counts:
+                    df_pic = pd.DataFrame([
+                        {"PIC": k, "WO OPEN": v}
+                        for k, v in sorted(pic_open_counts.items(), key=lambda x: x[1], reverse=True)
+                    ])
+                    st.dataframe(df_pic, hide_index=True, use_container_width=True)
+                else:
+                    st.success("Tidak ada WO OPEN yang menggantung.")
+
+            with p2:
+                st.subheader("⚖️ Item Open Storage Selisih (Deviasi ≠ 0)")
+                if selisih_items:
+                    st.dataframe(pd.DataFrame(selisih_items), hide_index=True, use_container_width=True)
+                else:
+                    st.success("Tidak ada selisih antara Fisik dan SAP / CONS.")
 
         # --- HALAMAN 2: MONITORING PART SERVICE ---
         elif menu == "Monitoring Part Service":
