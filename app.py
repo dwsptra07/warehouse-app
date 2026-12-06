@@ -542,7 +542,7 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
             "Material": st.column_config.TextColumn("Material", disabled=True),
             "Material Description": st.column_config.TextColumn("Material Description", disabled=True),
             "Fisik (Input Jumlah)": st.column_config.TextColumn("Fisik (Input Jumlah)"),
-            ref_col_name: st.column_config.TextColumn(ref_col_name, disabled=True),
+            ref_col_name: st.column_config.TextColumn(ref_col_name),
             "Deviasi": st.column_config.TextColumn("Deviasi", disabled=True),
             "BUn": st.column_config.TextColumn("BUn", disabled=True),
             "KET": st.column_config.TextColumn("KET"),
@@ -562,13 +562,17 @@ def render_sub_stok(ws_stock, target_sub_area, judul, subjudul, is_consignment=F
                     lama.append("")
 
                 fisik_val = str(r_ed.get("Fisik (Input Jumlah)") or "").strip()
-                ref_val = str(lama[6]).strip()
+                ref_val = str(r_ed.get(ref_col_name) if r_ed.get(ref_col_name) is not None else lama[6]).strip()
                 dev_val = str(hitung_deviasi(fisik_val, ref_val))
                 ket_val = str(r_ed.get("KET") or "").strip()
 
                 tgl_val = (
                     today_now
-                    if (fisik_val != str(lama[5]).strip() or ket_val != str(lama[9]).strip())
+                    if (
+                        fisik_val != str(lama[5]).strip()
+                        or ref_val != str(lama[6]).strip()
+                        or ket_val != str(lama[9]).strip()
+                    )
                     else (format_tanggal_seragam(lama[0]) or today_now)
                 )
 
@@ -1317,7 +1321,7 @@ else:
                 ws_stock,
                 "Oli & Storage",
                 "🛢️ Update Stock Aktual: Oli & Storage",
-                "Barang milik Stock (SAP) — klik dan isi kolom Fisik (Input Jumlah) atau KET setiap hari.",
+                "Barang milik Stock (SAP) — klik dan isi kolom Fisik (Input Jumlah), SAP, atau KET setiap hari.",
                 is_consignment=False
             )
 
@@ -1326,7 +1330,7 @@ else:
                 ws_stock,
                 "Tabung Gas",
                 "🧪 Update Stock Aktual: Tabung Gas",
-                "Tabung isi & tabung kosong — isi jumlah aktual fisik harian.",
+                "Tabung isi & tabung kosong — isi jumlah aktual fisik harian dan update angka SAP jika berubah.",
                 is_consignment=False
             )
 
@@ -1335,7 +1339,7 @@ else:
                 ws_stock,
                 "Area GET",
                 "⛏️ Update Stock Aktual: Area GET",
-                "Barang GET & komponen Stock (SAP) — isi jumlah aktual fisik harian.",
+                "Barang GET & komponen Stock (SAP) — isi jumlah aktual fisik harian dan update angka SAP jika berubah.",
                 is_consignment=False
             )
 
@@ -1347,7 +1351,7 @@ else:
                 ws_stock,
                 "Consignment Oli & Grease",
                 "🟡 Update Stock Aktual: Consignment Oli & Grease",
-                "Khusus Consignment Oli & Grease (SWI, EON, ELNUSA, TU) — dibandingkan dengan kolom CONS.",
+                "Khusus Consignment Oli & Grease (SWI, EON, ELNUSA, TU) — isi Fisik dan update kolom CONS sesuai transaksi harian.",
                 is_consignment=True
             )
 
@@ -1356,7 +1360,7 @@ else:
                 ws_stock,
                 "Consignment GET & Komponen",
                 "🟠 Update Stock Aktual: Consignment GET & Komponen",
-                "Khusus Consignment GET & Komponen (BP, KJD, DUMA) — dibandingkan dengan kolom CONS.",
+                "Khusus Consignment GET & Komponen (BP, KJD, DUMA) — isi Fisik dan update kolom CONS sesuai transaksi harian.",
                 is_consignment=True
             )
 
