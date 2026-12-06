@@ -7,6 +7,7 @@ from google.oauth2.service_account import Credentials
 from datetime import datetime, date
 import html
 import json
+import re
 import time
 
 # --- PENGATURAN TAMPILAN & TEMA BAJAK LAUT ---
@@ -351,7 +352,7 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
 ]
 
 def _buka_worksheet_aman(ss, nama_ws, rows=300, cols=15):
@@ -525,6 +526,23 @@ def hitung_deviasi(fisik_val, ref_val):
         return int(diff) if isinstance(diff, float) and diff.is_integer() else diff
     return ""
 
+def lampirkan_penginput_ket(ket_val, username):
+    bersih = str(ket_val or "").strip()
+    nama = str(username or "").strip()
+    if not nama:
+        return bersih
+    tag_pattern = re.compile(r"\s*\[Input:\s*[^\]]+\]\s*$", re.IGNORECASE)
+    bersih_tanpa_tag = tag_pattern.sub("", bersih).strip()
+    tag_baru = f"[Input: {nama}]"
+    return f"{bersih_tanpa_tag} {tag_baru}".strip() if bersih_tanpa_tag else tag_baru
+
+def ekstrak_penginput_ket(ket_val):
+    teks = str(ket_val or "").strip()
+    match = re.search(r"\[Input:\s*([^\]]+)\]", teks, re.IGNORECASE)
+    if match:
+        return match.group(1).strip()
+    return "-"
+
 def susun_baris_sheet(vals_tanpa_section):
     bersih = [str(v).strip() for v in vals_tanpa_section]
     while len(bersih) < 10:
@@ -631,6 +649,7 @@ def render_sub_stok(ws_stock, raw_stock, target_sub_area, judul, subjudul, is_co
         try:
             batch_updates = []
             updated_count = 0
+            penginput_aktif = st.session_state.get("username", "")
 
             for _, r_ed in edited.iterrows():
                 target_row = int(r_ed["_sheet_row"])
@@ -641,9 +660,9 @@ def render_sub_stok(ws_stock, raw_stock, target_sub_area, judul, subjudul, is_co
                 fisik_val = str(r_ed.get("Fisik (Input Jumlah)") or "").strip()
                 ref_val = str(r_ed.get(ref_col_name) if r_ed.get(ref_col_name) is not None else lama[6]).strip()
                 dev_val = str(hitung_deviasi(fisik_val, ref_val))
-                ket_val = str(r_ed.get("KET") or "").strip()
+                ket_input = str(r_ed.get("KET") or "").strip()
 
-                baris_baru = [
+                baris_tanpa_ket_baru = [
                     today_now,
                     str(lama[1]).strip(),
                     str(lama[2]).strip(),
@@ -653,8 +672,13 @@ def render_sub_stok(ws_stock, raw_stock, target_sub_area, judul, subjudul, is_co
                     ref_val,
                     dev_val,
                     str(lama[8]).strip(),
-                    ket_val,
                 ]
+
+                ket_lama_bersih = str(lama[9]).strip()
+                data_berubah = (baris_tanpa_ket_baru != lama[:9]) or (ket_input != ket_lama_bersih)
+                ket_final = lampirkan_penginput_ket(ket_input, penginput_aktif) if data_berubah else ket_lama_bersih
+
+                baris_baru = baris_tanpa_ket_baru + [ket_final]
 
                 if baris_baru != lama[:10]:
                     batch_updates.append({
@@ -667,7 +691,7 @@ def render_sub_stok(ws_stock, raw_stock, target_sub_area, judul, subjudul, is_co
                 with st.spinner(f"Menyimpan {updated_count} baris perubahan sekaligus..."):
                     ws_stock.batch_update(batch_updates, value_input_option="USER_ENTERED")
                 bust_cache()
-                st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris {target_sub_area} (Tanggal: **{today_now}**)! Tekan **R** untuk memuat ulang Deviasi terbaru.")
+                st.success(f"🎉 Berhasil menyimpan **{updated_count}** baris {target_sub_area} oleh **{penginput_aktif}** (Tanggal: **{today_now}**)! Tekan **R** untuk memuat ulang Deviasi terbaru.")
             else:
                 st.info("Tidak ada perubahan jumlah stok yang perlu disimpan.")
         except Exception as e:
@@ -1240,7 +1264,6 @@ else:
                 if r[5] != "" and format_tanggal_seragam(r[0]) == today_str
             )
 
-            selisih_items = []
             sub_progress_rows = []
             for sub_name in ALL_SUB_AREAS:
                 items_sub = [r for r in valid_stock if r[1] == sub_name]
@@ -1249,25 +1272,47 @@ else:
                 sub_progress_rows.append({"Sub Area": sub_name, "Status": "Sudah Input", "Jumlah": terisi_sub})
                 sub_progress_rows.append({"Sub Area": sub_name, "Status": "Belum Input", "Jumlah": belum_sub})
 
+            # Rekap siapa yang input di hari tersebut & hari-hari berikutnya
+            rekap_harian = {}
             for r in valid_stock:
-                dev_raw = r[7] if r[7] != "" else str(hitung_deviasi(r[5], r[6]))
-                dev_num = parse_angka(dev_raw)
-                if dev_num is not None and dev_num != 0:
-                    selisih_items.append({
-                        "Sub Area": r[1],
-                        "Material": r[3],
-                        "Material Description": r[4],
-                        "Fisik": r[5],
-                        "SAP / CONS": r[6],
-                        "Deviasi": dev_num,
-                        "BUn": r[8],
-                    })
+                tgl_item = format_tanggal_seragam(r[0])
+                penginput = ekstrak_penginput_ket(r[9])
+                sub_item = r[1]
+                if tgl_item and (r[5] != "" or penginput != "-"):
+                    kunci = (tgl_item, penginput)
+                    if kunci not in rekap_harian:
+                        rekap_harian[kunci] = {"Tanggal": tgl_item, "Penginput": penginput, "Item Diupdate": 0, "_areas": []}
+                    rekap_harian[kunci]["Item Diupdate"] += 1
+                    if sub_item and sub_item not in rekap_harian[kunci]["_areas"]:
+                        rekap_harian[kunci]["_areas"].append(sub_item)
+
+            def _tgl_sort_key(tgl_s):
+                try:
+                    return datetime.strptime(tgl_s, "%d-%m-%Y")
+                except ValueError:
+                    return datetime.min
+
+            daftar_rekap_harian = []
+            for item_rk in rekap_harian.values():
+                daftar_rekap_harian.append({
+                    "Tanggal": item_rk["Tanggal"],
+                    "Penginput": item_rk["Penginput"],
+                    "Item Diupdate": item_rk["Item Diupdate"],
+                    "Sub Area": ", ".join(item_rk["_areas"]),
+                })
+            daftar_rekap_harian.sort(key=lambda x: (_tgl_sort_key(x["Tanggal"]), x["Penginput"]), reverse=True)
+
+            input_hari_ini_orang = sorted({
+                d["Penginput"] for d in daftar_rekap_harian
+                if d["Tanggal"] == today_str and d["Penginput"] != "-"
+            })
+            info_penginput_hari_ini = ", ".join(input_hari_ini_orang) if input_hari_ini_orang else "Belum tercatat"
 
             k1, k2, k3, k4 = st.columns(4)
             k1.metric("⚙️ Part Service OPEN", part_open, delta=f"dari {total_part} WO", delta_color="off")
             k2.metric("✅ Part Service DONE", f"{done_pct:.1f}%", delta=f"{part_done} WO selesai", delta_color="normal")
-            k3.metric("🏗️ Open Storage Terinput", f"{stock_terisi}/{stock_total}", delta=f"Update hari ini: {stock_hari_ini}", delta_color="off")
-            k4.metric("⚠️ Item Selisih (Dev ≠ 0)", len(selisih_items), delta="Perlu cek fisik/SAP" if selisih_items else "Semua sesuai", delta_color="inverse" if selisih_items else "normal")
+            k3.metric("🏗️ Open Storage Terinput", f"{stock_terisi}/{stock_total}", delta=f"Hari ini: {stock_hari_ini}", delta_color="off")
+            k4.metric("🧑‍🔧 Input Hari Ini", len(input_hari_ini_orang), delta=info_penginput_hari_ini, delta_color="off")
 
             st.divider()
 
@@ -1331,11 +1376,22 @@ else:
                     st.success("Tidak ada WO OPEN yang menggantung.")
 
             with p2:
-                st.subheader("⚖️ Item Open Storage Selisih (Deviasi ≠ 0)")
-                if selisih_items:
-                    st.dataframe(pd.DataFrame(selisih_items), hide_index=True, use_container_width=True)
+                st.subheader("🧑‍🔧 Rekap Penginput Open Storage (Harian)")
+                mode_tgl = st.radio(
+                    "Rentang Tanggal:",
+                    ["Hari Ini", "Semua Hari"],
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key="rekap_input_mode"
+                )
+                df_log_harian = pd.DataFrame(daftar_rekap_harian)
+                if not df_log_harian.empty and mode_tgl == "Hari Ini":
+                    df_log_harian = df_log_harian[df_log_harian["Tanggal"] == today_str].copy()
+
+                if not df_log_harian.empty:
+                    st.dataframe(df_log_harian, hide_index=True, use_container_width=True)
                 else:
-                    st.success("Tidak ada selisih antara Fisik dan SAP / CONS.")
+                    st.info(f"Belum ada catatan penginputan untuk filter **{mode_tgl}**.")
 
         # --- HALAMAN 2: MONITORING PART SERVICE ---
         elif menu == "Monitoring Part Service":
