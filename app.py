@@ -190,6 +190,13 @@ STOCK_HEADERS = [
     "Material Description", "Fisik", "SAP / CONS", "Deviasi", "BUn", "KET"
 ]
 
+REPAIR_HEADERS = [
+    "TANGGAL", "VENDOR", "WORK ORDER", "GI", "NOMOR RO",
+    "PURCHASE REQUEST", "Material", "Material Description", "QTY", "BUN",
+    "STATUS", "NO SPB OUT", "TGL KIRIM", "PIC KIRIM",
+    "TGL DITERIMA", "PIC PENERIMA LOG", "PIC PENERIMA PLANT"
+]
+
 STOCK_SUB_AREAS = ["Oli & Storage", "Tabung Gas", "Area GET"]
 CONS_SUB_AREAS = ["Consignment Oli & Grease", "Consignment GET & Komponen"]
 ALL_SUB_AREAS = STOCK_SUB_AREAS + CONS_SUB_AREAS
@@ -350,12 +357,12 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
 ]
 
-def _buka_worksheet_aman(ss, nama_ws, rows=300, cols=15):
+def _buka_worksheet_aman(ss, nama_ws, rows=400, cols=20):
     for percobaan in range(3):
         try:
             return ss.worksheet(nama_ws)
@@ -427,6 +434,25 @@ def get_or_create_stock_ws(ss):
         st.error(f"Gagal menyiapkan sheet stok: {e}")
         return None
 
+def get_or_create_repair_ws(ss):
+    if ss is None:
+        return None
+    try:
+        ws = _buka_worksheet_aman(ss, "Monitoring Part Repair", rows=400, cols=20)
+        if ws is None:
+            return None
+        existing = ws.get_all_values()
+        if not existing or existing[0][:len(REPAIR_HEADERS)] != REPAIR_HEADERS:
+            ws.clear()
+            ws.append_row(REPAIR_HEADERS)
+        return ws
+    except gspread.exceptions.APIError as e:
+        st.warning(f"⚠️ Google Sheets API sedang padat/terbatas sesaat ({e}). Tunggu sebentar lalu klik **Refresh Data**.")
+        return None
+    except Exception as e:
+        st.error(f"Gagal menyiapkan sheet Part Repair: {e}")
+        return None
+
 @st.cache_data(ttl=90)
 def baca_baris_stock_cached(_cache_bust):
     if spreadsheet is None:
@@ -457,10 +483,26 @@ def baca_baris_part_cached(_cache_bust):
             return []
     return []
 
+@st.cache_data(ttl=90)
+def baca_baris_repair_cached(_cache_bust):
+    if spreadsheet is None:
+        return []
+    for attempt in range(3):
+        try:
+            ws_r = _buka_worksheet_aman(spreadsheet, "Monitoring Part Repair", rows=400, cols=20)
+            return ws_r.get_all_values() if ws_r is not None else []
+        except gspread.exceptions.APIError:
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+        except Exception:
+            return []
+    return []
+
 def bust_cache():
     st.session_state.cache_bust = st.session_state.get("cache_bust", 0) + 1
     baca_baris_stock_cached.clear()
     baca_baris_part_cached.clear()
+    baca_baris_repair_cached.clear()
 
 # --- FUNGSI SERAGAMKAN FORMAT TANGGAL (DD-MM-YYYY) ---
 BULAN_ID = {
@@ -562,8 +604,37 @@ def susun_baris_sheet(vals_tanpa_section):
         bersih[9]
     ]
 
+def susun_baris_repair(vals):
+    bersih = [str(v).strip() for v in vals]
+    while len(bersih) < len(REPAIR_HEADERS):
+        bersih.append("")
+    return [
+        format_tanggal_seragam(bersih[0]),
+        bersih[1],
+        bersih[2],
+        bersih[3],
+        bersih[4],
+        bersih[5],
+        bersih[6],
+        bersih[7],
+        bersih[8],
+        bersih[9],
+        bersih[10].upper() if bersih[10] else "OPEN",
+        bersih[11],
+        format_tanggal_seragam(bersih[12]),
+        bersih[13],
+        format_tanggal_seragam(bersih[14]),
+        bersih[15],
+        bersih[16],
+    ]
+
 def is_row_open(row_vals):
     status = str(row_vals[8]).strip().upper() if len(row_vals) > 8 else ""
+    selesai_tags = {"DONE", "COMPLETED", "CLOSE", "CLOSED", "SELESAI"}
+    return status not in selesai_tags
+
+def is_repair_open(row_vals):
+    status = str(row_vals[10]).strip().upper() if len(row_vals) > 10 else ""
     selesai_tags = {"DONE", "COMPLETED", "CLOSE", "CLOSED", "SELESAI"}
     return status not in selesai_tags
 
@@ -1192,6 +1263,14 @@ else:
         if st.button("📜 Arsip & Unduh CSV", use_container_width=True):
             pilih_halaman("Arsip & Unduh CSV")
 
+    with st.sidebar.expander("🔧 PART REPAIR", expanded=True):
+        if st.button("📋 Monitoring Part Repair", use_container_width=True):
+            pilih_halaman("Monitoring Part Repair")
+        if st.button("📂 Upload Massal Repair", use_container_width=True):
+            pilih_halaman("Upload Massal Repair")
+        if st.button("📜 Arsip Repair & CSV", use_container_width=True):
+            pilih_halaman("Arsip Repair & CSV")
+
     with st.sidebar.expander("🏗️ OPEN STORAGE", expanded=True):
         if st.button("🛢️ Oli & Storage", use_container_width=True):
             pilih_halaman("Oli & Storage")
@@ -1215,7 +1294,9 @@ else:
         st.warning("⚠️ Google Sheets belum terhubung atau kuota Google Sheets API sedang padat sesaat. Tunggu sekitar 15–30 detik lalu klik **🔄 Refresh** di sidebar.")
     else:
         ws_stock = get_or_create_stock_ws(spreadsheet)
+        ws_repair = get_or_create_repair_ws(spreadsheet)
         raw_stock = baca_baris_stock_cached(st.session_state.cache_bust)
+        raw_repair = baca_baris_repair_cached(st.session_state.cache_bust)
 
         # --- HALAMAN 1: DEK UTAMA (DASHBOARD OPERASIONAL) ---
         if menu == "Dek Utama":
@@ -1245,6 +1326,18 @@ else:
                     else:
                         part_done += 1
 
+            repair_open = 0
+            repair_close = 0
+            for r in raw_repair[1:]:
+                bersih_rp = [str(x).strip() for x in r]
+                while len(bersih_rp) < len(REPAIR_HEADERS):
+                    bersih_rp.append("")
+                if bersih_rp[2] or bersih_rp[7]:
+                    if is_repair_open(bersih_rp):
+                        repair_open += 1
+                    else:
+                        repair_close += 1
+
             total_part = part_open + part_done
             done_pct = (part_done / total_part * 100) if total_part > 0 else 0.0
 
@@ -1272,7 +1365,6 @@ else:
                 sub_progress_rows.append({"Sub Area": sub_name, "Status": "Sudah Input", "Jumlah": terisi_sub})
                 sub_progress_rows.append({"Sub Area": sub_name, "Status": "Belum Input", "Jumlah": belum_sub})
 
-          # Rekap siapa yang input di hari tersebut & hari-hari berikutnya (hanya yang punya tag [Input: Nama])
             rekap_harian = {}
             for r in valid_stock:
                 tgl_item = format_tanggal_seragam(r[0])
@@ -1281,15 +1373,25 @@ else:
                 if tgl_item and penginput != "-":
                     kunci = (tgl_item, penginput)
                     if kunci not in rekap_harian:
-                        rekap_harian[kunci] = {
-                            "Tanggal": tgl_item,
-                            "Penginput": penginput,
-                            "Item Diupdate": 0,
-                            "_areas": []
-                        }
+                        rekap_harian[kunci] = {"Tanggal": tgl_item, "Penginput": penginput, "Item Diupdate": 0, "_areas": []}
                     rekap_harian[kunci]["Item Diupdate"] += 1
                     if sub_item and sub_item not in rekap_harian[kunci]["_areas"]:
                         rekap_harian[kunci]["_areas"].append(sub_item)
+
+            for r in raw_repair[1:]:
+                bersih_rp = [str(x).strip() for x in r]
+                while len(bersih_rp) < len(REPAIR_HEADERS):
+                    bersih_rp.append("")
+                penginput_rp = ekstrak_penginput_ket(bersih_rp[16])
+                if penginput_rp != "-":
+                    tgl_rp = format_tanggal_seragam(bersih_rp[14]) or format_tanggal_seragam(bersih_rp[12]) or format_tanggal_seragam(bersih_rp[0]) or today_str
+                    kunci = (tgl_rp, penginput_rp)
+                    if kunci not in rekap_harian:
+                        rekap_harian[kunci] = {"Tanggal": tgl_rp, "Penginput": penginput_rp, "Item Diupdate": 0, "_areas": []}
+                    rekap_harian[kunci]["Item Diupdate"] += 1
+                    if "Part Repair" not in rekap_harian[kunci]["_areas"]:
+                        rekap_harian[kunci]["_areas"].append("Part Repair")
+
             def _tgl_sort_key(tgl_s):
                 try:
                     return datetime.strptime(tgl_s, "%d-%m-%Y")
@@ -1313,8 +1415,8 @@ else:
             info_penginput_hari_ini = ", ".join(input_hari_ini_orang) if input_hari_ini_orang else "Belum tercatat"
 
             k1, k2, k3, k4 = st.columns(4)
-            k1.metric("⚙️ Part Service OPEN", part_open, delta=f"dari {total_part} WO", delta_color="off")
-            k2.metric("✅ Part Service DONE", f"{done_pct:.1f}%", delta=f"{part_done} WO selesai", delta_color="normal")
+            k1.metric("⚙️ Part Service OPEN", part_open, delta=f"{done_pct:.1f}% DONE ({part_done}/{total_part})", delta_color="off")
+            k2.metric("🔧 Part Repair OPEN", repair_open, delta=f"{repair_close} CLOSE / DONE", delta_color="off")
             k3.metric("🏗️ Open Storage Terinput", f"{stock_terisi}/{stock_total}", delta=f"Hari ini: {stock_hari_ini}", delta_color="off")
             k4.metric("🧑‍🔧 Input Hari Ini", len(input_hari_ini_orang), delta=info_penginput_hari_ini, delta_color="off")
 
@@ -1380,7 +1482,7 @@ else:
                     st.success("Tidak ada WO OPEN yang menggantung.")
 
             with p2:
-                st.subheader("🧑‍🔧 Rekap Penginput Open Storage (Harian)")
+                st.subheader("🧑‍🔧 Rekap Penginput Harian")
                 mode_tgl = st.radio(
                     "Rentang Tanggal:",
                     ["Hari Ini", "Semua Hari"],
@@ -1542,6 +1644,265 @@ else:
                     st.info("Belum ada data tersimpan di Google Sheets.")
             except Exception as e:
                 st.warning(f"Gagal memuat data: {e}")
+
+        # --- MODUL PART REPAIR: MONITORING ---
+        elif menu == "Monitoring Part Repair":
+            st.title("🔧 Monitoring Part Repair")
+            st.caption("Update progres repair & serah terima barang (GI, RO, PR, STATUS, NO SPB OUT, TGL KIRIM, PIC KIRIM, TGL DITERIMA, PIC PENERIMA LOG, PIC PENERIMA PLANT).")
+            st.divider()
+
+            repair_open_records = []
+            for idx, r in enumerate(raw_repair[1:], start=2):
+                bersih_rp = [str(x).strip() for x in r]
+                while len(bersih_rp) < len(REPAIR_HEADERS):
+                    bersih_rp.append("")
+                if (bersih_rp[2] or bersih_rp[7]) and is_repair_open(bersih_rp):
+                    repair_open_records.append({
+                        "_sheet_row": idx,
+                        "TANGGAL": format_tanggal_seragam(bersih_rp[0]),
+                        "VENDOR": bersih_rp[1],
+                        "WORK ORDER": bersih_rp[2],
+                        "GI": bersih_rp[3],
+                        "NOMOR RO": bersih_rp[4],
+                        "PURCHASE REQUEST": bersih_rp[5],
+                        "Material": bersih_rp[6],
+                        "Material Description": bersih_rp[7],
+                        "QTY": bersih_rp[8],
+                        "BUN": bersih_rp[9],
+                        "STATUS": bersih_rp[10] if bersih_rp[10] else "OPEN",
+                        "NO SPB OUT": bersih_rp[11],
+                        "TGL KIRIM": format_tanggal_seragam(bersih_rp[12]),
+                        "PIC KIRIM": bersih_rp[13],
+                        "TGL DITERIMA": format_tanggal_seragam(bersih_rp[14]),
+                        "PIC PENERIMA LOG": bersih_rp[15],
+                        "PIC PENERIMA PLANT": bersih_rp[16],
+                    })
+
+            if repair_open_records:
+                cari_rp = st.text_input("🔍 Filter cepat Vendor / WO / Material / Nomor RO / SPB:")
+                df_rp_open = pd.DataFrame(repair_open_records)
+                if cari_rp.strip():
+                    mask = (
+                        df_rp_open["VENDOR"].astype(str).str.contains(cari_rp.strip(), case=False, na=False)
+                        | df_rp_open["WORK ORDER"].astype(str).str.contains(cari_rp.strip(), case=False, na=False)
+                        | df_rp_open["NOMOR RO"].astype(str).str.contains(cari_rp.strip(), case=False, na=False)
+                        | df_rp_open["Material"].astype(str).str.contains(cari_rp.strip(), case=False, na=False)
+                        | df_rp_open["Material Description"].astype(str).str.contains(cari_rp.strip(), case=False, na=False)
+                        | df_rp_open["NO SPB OUT"].astype(str).str.contains(cari_rp.strip(), case=False, na=False)
+                    )
+                    df_rp_open = df_rp_open[mask].copy()
+
+                edited_rp = st.data_editor(
+                    df_rp_open,
+                    hide_index=True,
+                    num_rows="fixed",
+                    use_container_width=True,
+                    column_config={
+                        "_sheet_row": None,
+                        "TANGGAL": st.column_config.TextColumn("TANGGAL", disabled=True),
+                        "VENDOR": st.column_config.TextColumn("VENDOR", disabled=True),
+                        "WORK ORDER": st.column_config.TextColumn("WORK ORDER", disabled=True),
+                        "GI": st.column_config.TextColumn("GI"),
+                        "NOMOR RO": st.column_config.TextColumn("NOMOR RO"),
+                        "PURCHASE REQUEST": st.column_config.TextColumn("PURCHASE REQUEST"),
+                        "Material": st.column_config.TextColumn("Material", disabled=True),
+                        "Material Description": st.column_config.TextColumn("Material Description", disabled=True),
+                        "QTY": st.column_config.TextColumn("QTY", disabled=True),
+                        "BUN": st.column_config.TextColumn("BUN", disabled=True),
+                        "STATUS": st.column_config.SelectboxColumn(
+                            "STATUS",
+                            options=["OPEN", "PROSES VENDOR", "KIRIM", "CLOSE", "DONE"]
+                        ),
+                        "NO SPB OUT": st.column_config.TextColumn("NO SPB OUT"),
+                        "TGL KIRIM": st.column_config.TextColumn("TGL KIRIM"),
+                        "PIC KIRIM": st.column_config.TextColumn("PIC KIRIM"),
+                        "TGL DITERIMA": st.column_config.TextColumn("TGL DITERIMA"),
+                        "PIC PENERIMA LOG": st.column_config.TextColumn("PIC PENERIMA LOG"),
+                        "PIC PENERIMA PLANT": st.column_config.TextColumn("PIC PENERIMA PLANT"),
+                    },
+                    key="editor_part_repair"
+                )
+
+                if st.button("💾 Simpan Perubahan Part Repair ke Google Sheets"):
+                    if ws_repair is None:
+                        st.error("Koneksi worksheet Part Repair tidak tersedia saat ini.")
+                    else:
+                        try:
+                            batch_updates = []
+                            updated_count = 0
+                            penginput_aktif = st.session_state.get("username", "")
+
+                            for _, r_ed in edited_rp.iterrows():
+                                target_row = int(r_ed["_sheet_row"])
+                                lama = raw_repair[target_row - 1] if target_row - 1 < len(raw_repair) else []
+                                while len(lama) < len(REPAIR_HEADERS):
+                                    lama.append("")
+
+                                pic_plant_raw = str(r_ed.get("PIC PENERIMA PLANT") or "").strip()
+                                baris_tanpa_plant = [
+                                    format_tanggal_seragam(lama[0]),
+                                    str(lama[1]).strip(),
+                                    str(lama[2]).strip(),
+                                    str(r_ed.get("GI") or "").strip(),
+                                    str(r_ed.get("NOMOR RO") or "").strip(),
+                                    str(r_ed.get("PURCHASE REQUEST") or "").strip(),
+                                    str(lama[6]).strip(),
+                                    str(lama[7]).strip(),
+                                    str(lama[8]).strip(),
+                                    str(lama[9]).strip(),
+                                    str(r_ed.get("STATUS") or "").strip(),
+                                    str(r_ed.get("NO SPB OUT") or "").strip(),
+                                    format_tanggal_seragam(r_ed.get("TGL KIRIM") or ""),
+                                    str(r_ed.get("PIC KIRIM") or "").strip(),
+                                    format_tanggal_seragam(r_ed.get("TGL DITERIMA") or ""),
+                                    str(r_ed.get("PIC PENERIMA LOG") or "").strip(),
+                                ]
+
+                                plant_lama_bersih = str(lama[16]).strip()
+                                berubah = (baris_tanpa_plant != lama[:16]) or (pic_plant_raw != plant_lama_bersih)
+                                plant_final = lampirkan_penginput_ket(pic_plant_raw, penginput_aktif) if berubah else plant_lama_bersih
+                                baris_baru = baris_tanpa_plant + [plant_final]
+
+                                if baris_baru != lama[:17]:
+                                    batch_updates.append({
+                                        "range": f"A{target_row}:Q{target_row}",
+                                        "values": [baris_baru]
+                                    })
+                                    updated_count += 1
+
+                            if batch_updates:
+                                with st.spinner(f"Menyimpan {updated_count} baris Part Repair..."):
+                                    ws_repair.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                                bust_cache()
+                                st.success(f"🎉 Berhasil meng-update **{updated_count}** baris Part Repair oleh **{penginput_aktif}**! Tekan **R** untuk memuat ulang.")
+                            else:
+                                st.info("Tidak ada perubahan data Part Repair yang perlu disimpan.")
+                        except Exception as e:
+                            st.error(f"Gagal menyimpan Part Repair: {e}")
+            else:
+                st.info("✅ Tidak ada item Part Repair berstatus OPEN saat ini.")
+
+        # --- MODUL PART REPAIR: UPLOAD MASSAL ---
+        elif menu == "Upload Massal Repair":
+            st.title("📂 Upload Massal Data Part Repair")
+            st.caption("Urutan kolom sesuai tabel Excel Part Repair. Tanggal otomatis diseragamkan ke DD-MM-YYYY.")
+
+            st.info(
+                "**Urutan Kolom (17 Kolom):**\n\n"
+                "1. **TANGGAL** | 2. **VENDOR** | 3. **WORK ORDER** | 4. **GI** | 5. **NOMOR RO** | "
+                "6. **PURCHASE REQUEST** | 7. **Material** | 8. **Material Description** | 9. **QTY** | 10. **BUN** | "
+                "11. **STATUS** | 12. **NO SPB OUT** | 13. **TGL KIRIM** | 14. **PIC KIRIM** | "
+                "15. **TGL DITERIMA** | 16. **PIC PENERIMA LOG** | 17. **PIC PENERIMA PLANT**"
+            )
+
+            st.divider()
+            tab_rp1, tab_rp2 = st.tabs(["📋 Copy-Paste dari Excel", "📁 Upload File Excel (.xlsx / .csv)"])
+
+            with tab_rp1:
+                paste_rp = st.text_area(
+                    "Tempel (Paste) baris data Part Repair dari Excel di sini:",
+                    height=190,
+                    placeholder="04-Feb-25\tMITRA SEJATI EKA PERKASA\t250000034404\t\tRO/01/PLT\t1500704512\t\tCHAIN COUPLING HYDRAULIC MOTOR\t3\tPC\tCLOSE\t08/DN/LOG-SBS/02/2025\t6-Feb-24\tDWI.S\t8-Feb-25\tDWI.S\tSYAFIQ"
+                )
+                if paste_rp.strip():
+                    raw_lines = [line for line in paste_rp.splitlines() if line.strip()]
+                    parsed_rows = [line.split("\t") for line in raw_lines]
+                    max_cols = max((len(r) for r in parsed_rows), default=0)
+                    norm_rows = [r + [""] * (max_cols - len(r)) for r in parsed_rows]
+
+                    headers_rp_prev = [
+                        REPAIR_HEADERS[i] if i < len(REPAIR_HEADERS) else f"Kolom {i+1}"
+                        for i in range(max_cols)
+                    ]
+                    df_prev_rp = pd.DataFrame([susun_baris_repair(r)[:max_cols] for r in norm_rows], columns=headers_rp_prev)
+                    st.write("👀 **Pratinjau Data Part Repair:**")
+                    st.dataframe(df_prev_rp.head(15), use_container_width=True)
+
+                    if st.button("🚀 Simpan Data Part Repair ke Google Sheets"):
+                        if ws_repair is None:
+                            st.error("Koneksi worksheet Part Repair tidak tersedia saat ini.")
+                        else:
+                            try:
+                                rows_add = []
+                                with st.spinner("Menyimpan data Part Repair ke Google Sheets..."):
+                                    for r in norm_rows:
+                                        baris = susun_baris_repair(r)
+                                        if baris[1] or baris[2] or baris[7]:
+                                            rows_add.append(baris)
+                                    if rows_add:
+                                        ws_repair.append_rows(rows_add, value_input_option="USER_ENTERED")
+                                        bust_cache()
+                                st.success(f"🎉 Berhasil menambahkan **{len(rows_add)}** baris data Part Repair!")
+                            except Exception as e:
+                                st.error(f"Gagal menyimpan Part Repair: {e}")
+
+            with tab_rp2:
+                df_tpl_rp = pd.DataFrame(columns=REPAIR_HEADERS)
+                st.download_button(
+                    label="📥 Unduh Template CSV Part Repair",
+                    data=df_tpl_rp.to_csv(index=False).encode("utf-8"),
+                    file_name="Template_Part_Repair_WHS.csv",
+                    mime="text/csv"
+                )
+                up_rp = st.file_uploader("Pilih file Excel (.xlsx) atau CSV (.csv)", type=["xlsx", "xls", "csv"], key="up_repair_file")
+                if up_rp is not None:
+                    try:
+                        if up_rp.name.endswith((".xlsx", ".xls")):
+                            df_up_rp = pd.read_excel(up_rp, dtype=str).fillna("")
+                        else:
+                            df_up_rp = pd.read_csv(up_rp, sep=None, engine="python", dtype=str).fillna("")
+
+                        st.write("👀 **Pratinjau File Part Repair:**")
+                        st.dataframe(df_up_rp.head(15), use_container_width=True)
+
+                        if st.button("🚀 Proses & Masukkan File Part Repair"):
+                            if ws_repair is None:
+                                st.error("Koneksi worksheet Part Repair tidak tersedia saat ini.")
+                            else:
+                                rows_add = []
+                                for _, row in df_up_rp.iterrows():
+                                    baris = susun_baris_repair([str(v).strip() for v in row.values])
+                                    if baris[1] or baris[2] or baris[7]:
+                                        rows_add.append(baris)
+                                if rows_add:
+                                    ws_repair.append_rows(rows_add, value_input_option="USER_ENTERED")
+                                    bust_cache()
+                                st.success(f"🎉 Berhasil mengunggah **{len(rows_add)}** baris data Part Repair!")
+                    except Exception as e:
+                        st.error(f"Gagal membaca file Part Repair: {e}")
+
+        # --- MODUL PART REPAIR: ARSIP & CSV ---
+        elif menu == "Arsip Repair & CSV":
+            st.title("📜 Arsip Part Repair & Unduh CSV")
+            st.caption("Seluruh riwayat Part Repair termasuk yang sudah CLOSE / DONE.")
+            st.divider()
+
+            if len(raw_repair) > 1:
+                hdr_rp = raw_repair[0] if len(raw_repair[0]) >= len(REPAIR_HEADERS) else REPAIR_HEADERS
+                df_arsip_rp = pd.DataFrame(
+                    [susun_baris_repair(r) for r in raw_repair[1:] if any(str(x).strip() for x in r)],
+                    columns=hdr_rp[:len(REPAIR_HEADERS)]
+                )
+                cari_arsip_rp = st.text_input("🔍 Cari Vendor / WO / RO / Material di Arsip Repair:")
+                if cari_arsip_rp.strip():
+                    mask = (
+                        df_arsip_rp["VENDOR"].astype(str).str.contains(cari_arsip_rp.strip(), case=False, na=False)
+                        | df_arsip_rp["WORK ORDER"].astype(str).str.contains(cari_arsip_rp.strip(), case=False, na=False)
+                        | df_arsip_rp["NOMOR RO"].astype(str).str.contains(cari_arsip_rp.strip(), case=False, na=False)
+                        | df_arsip_rp["Material Description"].astype(str).str.contains(cari_arsip_rp.strip(), case=False, na=False)
+                    )
+                    df_arsip_rp = df_arsip_rp[mask].copy()
+
+                st.dataframe(df_arsip_rp, use_container_width=True)
+                st.divider()
+                st.download_button(
+                    label="📥 Unduh Arsip Part Repair (CSV)",
+                    data=df_arsip_rp.to_csv(index=False, sep=";").encode("utf-8"),
+                    file_name="Arsip_Part_Repair_WHS.csv",
+                    mime="text/csv"
+                )
+            else:
+                st.info("Belum ada data Part Repair tersimpan di Google Sheets.")
 
         # --- SUB-HALAMAN OPEN STORAGE ---
         elif menu == "Oli & Storage":
