@@ -1208,6 +1208,9 @@ if "active_page" not in st.session_state:
 if "cache_bust" not in st.session_state:
     st.session_state.cache_bust = 0
 
+if "repair_input_log" not in st.session_state:
+    st.session_state.repair_input_log = {}
+
 def pilih_halaman(nama_halaman):
     st.session_state.active_page = nama_halaman
 
@@ -1378,17 +1381,12 @@ else:
                     if sub_item and sub_item not in rekap_harian[kunci]["_areas"]:
                         rekap_harian[kunci]["_areas"].append(sub_item)
 
-            for r in raw_repair[1:]:
-                bersih_rp = [str(x).strip() for x in r]
-                while len(bersih_rp) < len(REPAIR_HEADERS):
-                    bersih_rp.append("")
-                penginput_rp = ekstrak_penginput_ket(bersih_rp[16])
-                if penginput_rp != "-":
-                    tgl_rp = format_tanggal_seragam(bersih_rp[14]) or format_tanggal_seragam(bersih_rp[12]) or format_tanggal_seragam(bersih_rp[0]) or today_str
+            for (tgl_rp, penginput_rp), jml_rp in st.session_state.get("repair_input_log", {}).items():
+                if penginput_rp and penginput_rp != "-":
                     kunci = (tgl_rp, penginput_rp)
                     if kunci not in rekap_harian:
                         rekap_harian[kunci] = {"Tanggal": tgl_rp, "Penginput": penginput_rp, "Item Diupdate": 0, "_areas": []}
-                    rekap_harian[kunci]["Item Diupdate"] += 1
+                    rekap_harian[kunci]["Item Diupdate"] += int(jml_rp)
                     if "Part Repair" not in rekap_harian[kunci]["_areas"]:
                         rekap_harian[kunci]["_areas"].append("Part Repair")
 
@@ -1416,7 +1414,7 @@ else:
 
             k1, k2, k3, k4 = st.columns(4)
             k1.metric("⚙️ Part Service OPEN", part_open, delta=f"{done_pct:.1f}% DONE ({part_done}/{total_part})", delta_color="off")
-            k2.metric("🔧 Part Repair OPEN", repair_open, delta=f"{repair_close} CLOSE / DONE", delta_color="off")
+            k2.metric("🔧 Part Repair OPEN", repair_open, delta=f"{repair_close} CLOSE", delta_color="off")
             k3.metric("🏗️ Open Storage Terinput", f"{stock_terisi}/{stock_total}", delta=f"Hari ini: {stock_hari_ini}", delta_color="off")
             k4.metric("🧑‍🔧 Input Hari Ini", len(input_hari_ini_orang), delta=info_penginput_hari_ini, delta_color="off")
 
@@ -1657,6 +1655,10 @@ else:
                 while len(bersih_rp) < len(REPAIR_HEADERS):
                     bersih_rp.append("")
                 if (bersih_rp[2] or bersih_rp[7]) and is_repair_open(bersih_rp):
+                    status_curr = bersih_rp[10].upper() if bersih_rp[10] else "OPEN"
+                    if status_curr not in ("OPEN", "PROSES VENDOR", "CLOSE"):
+                        status_curr = "OPEN"
+                    plant_curr = "" if bersih_rp[16].lower().startswith("[input:") else bersih_rp[16]
                     repair_open_records.append({
                         "_sheet_row": idx,
                         "TANGGAL": format_tanggal_seragam(bersih_rp[0]),
@@ -1669,13 +1671,13 @@ else:
                         "Material Description": bersih_rp[7],
                         "QTY": bersih_rp[8],
                         "BUN": bersih_rp[9],
-                        "STATUS": bersih_rp[10] if bersih_rp[10] else "OPEN",
+                        "STATUS": status_curr,
                         "NO SPB OUT": bersih_rp[11],
                         "TGL KIRIM": format_tanggal_seragam(bersih_rp[12]),
                         "PIC KIRIM": bersih_rp[13],
                         "TGL DITERIMA": format_tanggal_seragam(bersih_rp[14]),
                         "PIC PENERIMA LOG": bersih_rp[15],
-                        "PIC PENERIMA PLANT": bersih_rp[16],
+                        "PIC PENERIMA PLANT": plant_curr,
                     })
 
             if repair_open_records:
@@ -1711,7 +1713,7 @@ else:
                         "BUN": st.column_config.TextColumn("BUN", disabled=True),
                         "STATUS": st.column_config.SelectboxColumn(
                             "STATUS",
-                            options=["OPEN", "PROSES VENDOR", "KIRIM", "CLOSE", "DONE"]
+                            options=["OPEN", "PROSES VENDOR", "CLOSE"]
                         ),
                         "NO SPB OUT": st.column_config.TextColumn("NO SPB OUT"),
                         "TGL KIRIM": st.column_config.TextColumn("TGL KIRIM"),
@@ -1738,8 +1740,8 @@ else:
                                 while len(lama) < len(REPAIR_HEADERS):
                                     lama.append("")
 
-                                pic_plant_raw = str(r_ed.get("PIC PENERIMA PLANT") or "").strip()
-                                baris_tanpa_plant = [
+                                pic_plant_manual = str(r_ed.get("PIC PENERIMA PLANT") or "").strip()
+                                baris_baru = [
                                     format_tanggal_seragam(lama[0]),
                                     str(lama[1]).strip(),
                                     str(lama[2]).strip(),
@@ -1756,12 +1758,8 @@ else:
                                     str(r_ed.get("PIC KIRIM") or "").strip(),
                                     format_tanggal_seragam(r_ed.get("TGL DITERIMA") or ""),
                                     str(r_ed.get("PIC PENERIMA LOG") or "").strip(),
+                                    pic_plant_manual,
                                 ]
-
-                                plant_lama_bersih = str(lama[16]).strip()
-                                berubah = (baris_tanpa_plant != lama[:16]) or (pic_plant_raw != plant_lama_bersih)
-                                plant_final = lampirkan_penginput_ket(pic_plant_raw, penginput_aktif) if berubah else plant_lama_bersih
-                                baris_baru = baris_tanpa_plant + [plant_final]
 
                                 if baris_baru != lama[:17]:
                                     batch_updates.append({
@@ -1773,6 +1771,11 @@ else:
                             if batch_updates:
                                 with st.spinner(f"Menyimpan {updated_count} baris Part Repair..."):
                                     ws_repair.batch_update(batch_updates, value_input_option="USER_ENTERED")
+                                tgl_simpan = datetime.today().strftime("%d-%m-%Y")
+                                log_rp = st.session_state.get("repair_input_log", {})
+                                k_log = (tgl_simpan, penginput_aktif)
+                                log_rp[k_log] = log_rp.get(k_log, 0) + updated_count
+                                st.session_state.repair_input_log = log_rp
                                 bust_cache()
                                 st.success(f"🎉 Berhasil meng-update **{updated_count}** baris Part Repair oleh **{penginput_aktif}**! Tekan **R** untuk memuat ulang.")
                             else:
