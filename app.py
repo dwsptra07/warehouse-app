@@ -357,7 +357,7 @@ DEFAULT_STOCK_ITEMS = [
     ("Consignment GET & Komponen", "CONSIGNMENT", "20Y-30-00323", "IDLER PC200", "0", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "09244-02508", "PIN ASSY POINT RIPPER", "4", "PC", "CONSIGNMENT KJD"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500002566", "CYL BUCKET PC1250SP-8R LH (707-01-0J750)", "1", "PC", "CONSIGMENT DUMA"),
-    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGNMENT DUMA"),
+    ("Consignment GET & Komponen", "CONSIGNMENT", "1500002567", "CYL BUCKET PC1250SP-8R RH (707-01-0J760)", "2", "PC", "CONSIGMENT DUMA"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500000244", "CYL BUCKET LH-RH PC2000-8 (707-01-0K790)", "0", "PC", "CONSIGMENT DUMA"),
     ("Consignment GET & Komponen", "CONSIGNMENT", "1500000241", "CYL BOOM LH PC2000-8 (707-01-0K751)", "1", "PC", "CONSIGMENT DUMA"),
 ]
@@ -1646,7 +1646,7 @@ else:
         # --- MODUL PART REPAIR: MONITORING ---
         elif menu == "Monitoring Part Repair":
             st.title("🔧 Monitoring Part Repair")
-            st.caption("Update progres repair & serah terima barang (GI, RO, PR, STATUS, NO SPB OUT, TGL KIRIM, PIC KIRIM, TGL DITERIMA, PIC PENERIMA LOG, PIC PENERIMA PLANT).")
+            st.caption("Update progres repair & serah terima barang (VENDOR, GI, RO, PR, STATUS, NO SPB OUT, TGL KIRIM, PIC KIRIM, TGL DITERIMA, PIC PENERIMA LOG, PIC PENERIMA PLANT).")
             st.divider()
 
             repair_open_records = []
@@ -1702,7 +1702,7 @@ else:
                     column_config={
                         "_sheet_row": None,
                         "TANGGAL": st.column_config.TextColumn("TANGGAL", disabled=True),
-                        "VENDOR": st.column_config.TextColumn("VENDOR", disabled=True),
+                        "VENDOR": st.column_config.TextColumn("VENDOR"),
                         "WORK ORDER": st.column_config.TextColumn("WORK ORDER", disabled=True),
                         "GI": st.column_config.TextColumn("GI"),
                         "NOMOR RO": st.column_config.TextColumn("NOMOR RO"),
@@ -1740,10 +1740,11 @@ else:
                                 while len(lama) < len(REPAIR_HEADERS):
                                     lama.append("")
 
+                                vendor_manual = str(r_ed.get("VENDOR") or "").strip()
                                 pic_plant_manual = str(r_ed.get("PIC PENERIMA PLANT") or "").strip()
                                 baris_baru = [
                                     format_tanggal_seragam(lama[0]),
-                                    str(lama[1]).strip(),
+                                    vendor_manual,
                                     str(lama[2]).strip(),
                                     str(r_ed.get("GI") or "").strip(),
                                     str(r_ed.get("NOMOR RO") or "").strip(),
