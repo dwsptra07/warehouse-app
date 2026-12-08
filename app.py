@@ -507,18 +507,14 @@ def bust_cache():
 
 def buat_file_excel_bytes(df, sheet_name="Data"):
     output = io.BytesIO()
-    try:
-        with pd.ExcelWriter(output, engine="openpyxl") as writer:
-            df.to_excel(writer, index=False, sheet_name=sheet_name[:31])
-        output.seek(0)
-        return (
-            output.getvalue(),
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".xlsx"
-        )
-    except Exception:
-        csv_fallback = df.to_csv(index=False, sep=";").encode("utf-8-sig")
-        return csv_fallback, "text/csv", ".csv"
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name=sheet_name[:31])
+    output.seek(0)
+    return (
+        output.getvalue(),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".xlsx"
+    )
 
 # --- FUNGSI SERAGAMKAN FORMAT TANGGAL (DD-MM-YYYY) ---
 BULAN_ID = {
@@ -1279,7 +1275,7 @@ else:
             pilih_halaman("Monitoring Part Service")
         if st.button("📂 Upload Massal Excel", use_container_width=True):
             pilih_halaman("Upload Massal Excel")
-        if st.button("📜 Arsip & Unduh CSV", use_container_width=True):
+        if st.button("📜 Arsip & Unduh Excel", use_container_width=True):
             pilih_halaman("Arsip & Unduh CSV")
 
     with st.sidebar.expander("🔧 PART REPAIR", expanded=True):
@@ -1287,7 +1283,7 @@ else:
             pilih_halaman("Monitoring Part Repair")
         if st.button("📂 Upload Massal Repair", use_container_width=True):
             pilih_halaman("Upload Massal Repair")
-        if st.button("📜 Arsip Repair & CSV", use_container_width=True):
+        if st.button("📜 Arsip Repair & Excel", use_container_width=True):
             pilih_halaman("Arsip Repair & CSV")
 
     with st.sidebar.expander("🏗️ OPEN STORAGE", expanded=True):
@@ -1647,13 +1643,16 @@ else:
                     st.dataframe(df_arsip, use_container_width=True)
 
                     st.divider()
-                    excel_bytes, mime_type, ext = buat_file_excel_bytes(df_arsip, sheet_name="Arsip Part Service")
-                    st.download_button(
-                        label="📥 Unduh Laporan (Excel .xlsx)",
-                        data=excel_bytes,
-                        file_name=f"Monitoring_Part_Service_WHS{ext}",
-                        mime=mime_type
-                    )
+                    try:
+                        excel_bytes, mime_type, ext = buat_file_excel_bytes(df_arsip, sheet_name="Arsip Part Service")
+                        st.download_button(
+                            label="📥 Unduh Laporan (Excel .xlsx)",
+                            data=excel_bytes,
+                            file_name=f"Monitoring_Part_Service_WHS{ext}",
+                            mime=mime_type
+                        )
+                    except ModuleNotFoundError:
+                        st.error("Package `openpyxl` belum terpasang. Tambahkan `openpyxl` ke `requirements.txt` lalu reboot aplikasi.")
                 else:
                     st.info("Belum ada data tersimpan di Google Sheets.")
             except Exception as e:
@@ -1858,13 +1857,16 @@ else:
 
             with tab_rp2:
                 df_tpl_rp = pd.DataFrame(columns=REPAIR_HEADERS)
-                tpl_rp_bytes, tpl_rp_mime, tpl_rp_ext = buat_file_excel_bytes(df_tpl_rp, sheet_name="Template Repair")
-                st.download_button(
-                    label="📥 Unduh Template Excel Part Repair",
-                    data=tpl_rp_bytes,
-                    file_name=f"Template_Part_Repair_WHS{tpl_rp_ext}",
-                    mime=tpl_rp_mime
-                )
+                try:
+                    tpl_rp_bytes, tpl_rp_mime, tpl_rp_ext = buat_file_excel_bytes(df_tpl_rp, sheet_name="Template Repair")
+                    st.download_button(
+                        label="📥 Unduh Template Excel Part Repair (.xlsx)",
+                        data=tpl_rp_bytes,
+                        file_name=f"Template_Part_Repair_WHS{tpl_rp_ext}",
+                        mime=tpl_rp_mime
+                    )
+                except ModuleNotFoundError:
+                    st.error("Package `openpyxl` belum terpasang. Tambahkan `openpyxl` ke `requirements.txt` lalu reboot aplikasi.")
                 up_rp = st.file_uploader("Pilih file Excel (.xlsx) atau CSV (.csv)", type=["xlsx", "xls", "csv"], key="up_repair_file")
                 if up_rp is not None:
                     try:
@@ -1916,13 +1918,16 @@ else:
 
                 st.dataframe(df_arsip_rp, use_container_width=True)
                 st.divider()
-                rp_excel_bytes, rp_mime, rp_ext = buat_file_excel_bytes(df_arsip_rp, sheet_name="Arsip Part Repair")
-                st.download_button(
-                    label="📥 Unduh Arsip Part Repair (Excel .xlsx)",
-                    data=rp_excel_bytes,
-                    file_name=f"Arsip_Part_Repair_WHS{rp_ext}",
-                    mime=rp_mime
-                )
+                try:
+                    rp_excel_bytes, rp_mime, rp_ext = buat_file_excel_bytes(df_arsip_rp, sheet_name="Arsip Part Repair")
+                    st.download_button(
+                        label="📥 Unduh Arsip Part Repair (Excel .xlsx)",
+                        data=rp_excel_bytes,
+                        file_name=f"Arsip_Part_Repair_WHS{rp_ext}",
+                        mime=rp_mime
+                    )
+                except ModuleNotFoundError:
+                    st.error("Package `openpyxl` belum terpasang. Tambahkan `openpyxl` ke `requirements.txt` lalu reboot aplikasi.")
             else:
                 st.info("Belum ada data Part Repair tersimpan di Google Sheets.")
 
@@ -2079,13 +2084,16 @@ else:
                 st.markdown("Unggah file `.xlsx` atau `.csv` yang berisi baris data WO (tanpa kolom Section).")
 
                 sample_data = pd.DataFrame(columns=kolom_tanpa_section)
-                sample_bytes, sample_mime, sample_ext = buat_file_excel_bytes(sample_data, sheet_name="Template WO")
-                st.download_button(
-                    label="📥 Unduh Format Template Excel (Tanpa Section)",
-                    data=sample_bytes,
-                    file_name=f"Template_Upload_WO_WHS{sample_ext}",
-                    mime=sample_mime
-                )
+                try:
+                    sample_bytes, sample_mime, sample_ext = buat_file_excel_bytes(sample_data, sheet_name="Template WO")
+                    st.download_button(
+                        label="📥 Unduh Format Template Excel (.xlsx)",
+                        data=sample_bytes,
+                        file_name=f"Template_Upload_WO_WHS{sample_ext}",
+                        mime=sample_mime
+                    )
+                except ModuleNotFoundError:
+                    st.error("Package `openpyxl` belum terpasang. Tambahkan `openpyxl` ke `requirements.txt` lalu reboot aplikasi.")
 
                 st.divider()
 
