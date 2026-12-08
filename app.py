@@ -1,3 +1,4 @@
+import io
 import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
@@ -503,6 +504,21 @@ def bust_cache():
     baca_baris_stock_cached.clear()
     baca_baris_part_cached.clear()
     baca_baris_repair_cached.clear()
+
+def buat_file_excel_bytes(df, sheet_name="Data"):
+    output = io.BytesIO()
+    try:
+        with pd.ExcelWriter(output, engine="openpyxl") as writer:
+            df.to_excel(writer, index=False, sheet_name=sheet_name[:31])
+        output.seek(0)
+        return (
+            output.getvalue(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".xlsx"
+        )
+    except Exception:
+        csv_fallback = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+        return csv_fallback, "text/csv", ".csv"
 
 # --- FUNGSI SERAGAMKAN FORMAT TANGGAL (DD-MM-YYYY) ---
 BULAN_ID = {
@@ -1605,10 +1621,10 @@ else:
             else:
                 st.info("✅ Tidak ada data WO berstatus OPEN / belum DONE saat ini.")
 
-        # --- HALAMAN 3: ARSIP & UNDUH CSV (PART SERVICE) ---
+        # --- HALAMAN 3: ARSIP & UNDUH EXCEL (PART SERVICE) ---
         elif menu == "Arsip & Unduh CSV":
-            st.title("📜 Arsip & Unduh CSV")
-            st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format CSV.")
+            st.title("📜 Arsip & Unduh Excel")
+            st.caption("Lihat seluruh arsip WO dan unduh laporan dalam format Excel (.xlsx) yang rapi.")
             st.divider()
             try:
                 all_part_data = baca_baris_part_cached(st.session_state.cache_bust)
@@ -1631,12 +1647,12 @@ else:
                     st.dataframe(df_arsip, use_container_width=True)
 
                     st.divider()
-                    csv_data = df_arsip.to_csv(index=False, sep=';').encode('utf-8')
+                    excel_bytes, mime_type, ext = buat_file_excel_bytes(df_arsip, sheet_name="Arsip Part Service")
                     st.download_button(
-                        label="📥 Unduh Laporan (CSV/Excel)",
-                        data=csv_data,
-                        file_name="Monitoring_Part_Service_WHS.csv",
-                        mime="text/csv"
+                        label="📥 Unduh Laporan (Excel .xlsx)",
+                        data=excel_bytes,
+                        file_name=f"Monitoring_Part_Service_WHS{ext}",
+                        mime=mime_type
                     )
                 else:
                     st.info("Belum ada data tersimpan di Google Sheets.")
@@ -1842,11 +1858,12 @@ else:
 
             with tab_rp2:
                 df_tpl_rp = pd.DataFrame(columns=REPAIR_HEADERS)
+                tpl_rp_bytes, tpl_rp_mime, tpl_rp_ext = buat_file_excel_bytes(df_tpl_rp, sheet_name="Template Repair")
                 st.download_button(
-                    label="📥 Unduh Template CSV Part Repair",
-                    data=df_tpl_rp.to_csv(index=False).encode("utf-8"),
-                    file_name="Template_Part_Repair_WHS.csv",
-                    mime="text/csv"
+                    label="📥 Unduh Template Excel Part Repair",
+                    data=tpl_rp_bytes,
+                    file_name=f"Template_Part_Repair_WHS{tpl_rp_ext}",
+                    mime=tpl_rp_mime
                 )
                 up_rp = st.file_uploader("Pilih file Excel (.xlsx) atau CSV (.csv)", type=["xlsx", "xls", "csv"], key="up_repair_file")
                 if up_rp is not None:
@@ -1875,10 +1892,10 @@ else:
                     except Exception as e:
                         st.error(f"Gagal membaca file Part Repair: {e}")
 
-        # --- MODUL PART REPAIR: ARSIP & CSV ---
+        # --- MODUL PART REPAIR: ARSIP & EXCEL ---
         elif menu == "Arsip Repair & CSV":
-            st.title("📜 Arsip Part Repair & Unduh CSV")
-            st.caption("Seluruh riwayat Part Repair termasuk yang sudah CLOSE / DONE.")
+            st.title("📜 Arsip Part Repair & Unduh Excel")
+            st.caption("Seluruh riwayat Part Repair termasuk yang sudah CLOSE / DONE dalam format Excel (.xlsx).")
             st.divider()
 
             if len(raw_repair) > 1:
@@ -1899,11 +1916,12 @@ else:
 
                 st.dataframe(df_arsip_rp, use_container_width=True)
                 st.divider()
+                rp_excel_bytes, rp_mime, rp_ext = buat_file_excel_bytes(df_arsip_rp, sheet_name="Arsip Part Repair")
                 st.download_button(
-                    label="📥 Unduh Arsip Part Repair (CSV)",
-                    data=df_arsip_rp.to_csv(index=False, sep=";").encode("utf-8"),
-                    file_name="Arsip_Part_Repair_WHS.csv",
-                    mime="text/csv"
+                    label="📥 Unduh Arsip Part Repair (Excel .xlsx)",
+                    data=rp_excel_bytes,
+                    file_name=f"Arsip_Part_Repair_WHS{rp_ext}",
+                    mime=rp_mime
                 )
             else:
                 st.info("Belum ada data Part Repair tersimpan di Google Sheets.")
@@ -2061,12 +2079,12 @@ else:
                 st.markdown("Unggah file `.xlsx` atau `.csv` yang berisi baris data WO (tanpa kolom Section).")
 
                 sample_data = pd.DataFrame(columns=kolom_tanpa_section)
-                csv_sample = sample_data.to_csv(index=False).encode('utf-8')
+                sample_bytes, sample_mime, sample_ext = buat_file_excel_bytes(sample_data, sheet_name="Template WO")
                 st.download_button(
-                    label="📥 Unduh Format Template CSV (Tanpa Section)",
-                    data=csv_sample,
-                    file_name="Template_Upload_WO_WHS.csv",
-                    mime="text/csv"
+                    label="📥 Unduh Format Template Excel (Tanpa Section)",
+                    data=sample_bytes,
+                    file_name=f"Template_Upload_WO_WHS{sample_ext}",
+                    mime=sample_mime
                 )
 
                 st.divider()
